@@ -9,22 +9,24 @@
         <link rel="stylesheet" href="{{cssUri}}" />
     </head>
     <body>
-        <div class="welcome">
-            <div>Connect Spotify to see and control your music.</div>
-            <button id="connect">Connect Spotify</button>
+        <div class="notice">
+            <div id="notice"></div>
+            <button id="action" hidden></button>
         </div>
 
         <div id="playlist" class="playlist muted" hidden><span></span></div>
 
         <div class="track">
             <div class="cover">
-                <div id="art-frame" class="art">
+                <div id="art-frame" class="art" role="link">
                     <span>♪</span>
                     <img id="art" alt="" crossorigin="anonymous" hidden />
                 </div>
             </div>
             <div class="info">
-                <div id="title" class="title"><span>Nothing playing</span></div>
+                <div id="title" class="title" role="link">
+                    <span>Nothing playing</span>
+                </div>
                 <div id="artist" class="artist muted"><span></span></div>
                 <div id="album" class="album muted"><span></span></div>
             </div>

@@ -101,6 +101,14 @@ body {
     text-overflow: clip;
 }
 
+[role="link"][tabindex="0"] {
+    cursor: pointer;
+}
+[role="link"]:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+}
+
 /* ---------- Song change: old song slides out, new one slides in ---------- */
 
 :root {
@@ -450,12 +458,12 @@ svg {
         display: none;
     }
 }
-/* ---------- Not connected yet ---------- */
+/* ---------- Messages: not connected, nothing playing, errors ---------- */
 
-body:not([data-auth="connected"]) > :not(.welcome) {
+body:not([data-screen="player"]) > :not(.notice) {
     visibility: hidden;
 }
-.welcome {
+.notice {
     position: absolute;
     inset: 0;
     display: none;
@@ -466,11 +474,10 @@ body:not([data-auth="connected"]) > :not(.welcome) {
     padding: 12px;
     text-align: center;
 }
-[data-auth="setup"] .welcome,
-[data-auth="signedOut"] .welcome {
+[data-screen="notice"] .notice {
     display: flex;
 }
-#connect {
+#action {
     width: auto;
     height: auto;
     padding: 6px 14px;
@@ -479,7 +486,10 @@ body:not([data-auth="connected"]) > :not(.welcome) {
     color: var(--vscode-button-foreground);
     background: var(--vscode-button-background);
 }
-#connect:hover {
+#action[hidden] {
+    display: none;
+}
+#action:hover {
     background: var(--vscode-button-hoverBackground);
 }
 

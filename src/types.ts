@@ -4,10 +4,18 @@ export interface PlayerState {
     album: string;
     playlist: string;
     artUrl: string;
+    url: string;
     isPlaying: boolean;
     positionMs: number;
     durationMs: number;
     volumePercent: number;
+    updatedAt: number;
+}
+
+export interface Playback {
+    state?: PlayerState;
+    notice?: string;
+    canOpenSpotify?: boolean;
 }
 
 export interface PlayerSettings {
@@ -22,6 +30,8 @@ export type AuthStatus = "setup" | "signedOut" | "connected";
 export type WebviewMessage =
     | { type: "ready" }
     | { type: "connect" }
+    | { type: "openSpotify" }
+    | { type: "openSong" }
     | { type: "toggle" }
     | { type: "next" }
     | { type: "previous" }

@@ -1,40 +1,15 @@
 import * as vscode from "vscode";
 import { SpotifyAuth } from "./spotifyAuth";
-import { PlayerSettings, PlayerState, WebviewMessage } from "./types";
-
-const FAKE_SONGS: PlayerState[] = [
-    {
-        title: "Merge Conflict",
-        artist: "The Rebasers",
-        album: "Force Push",
-        playlist: "Late Night Debugging",
-        artUrl: "https://i.scdn.co/image/ab67616d00001e02255e131abc1410833be95673",
-        isPlaying: true,
-        positionMs: 42000,
-        durationMs: 201000,
-        volumePercent: 60,
-    },
-    {
-        title: "Works On My Machine (Extended Production Mix)",
-        artist: "Localhost",
-        album: "Port 3000",
-        playlist: "Late Night Debugging",
-        artUrl: "https://i.scdn.co/image/ab67616d00001e028863bc11d2aa12b54f5aeb36",
-        isPlaying: true,
-        positionMs: 0,
-        durationMs: 178000,
-        volumePercent: 60,
-    },
-];
+import { SpotifyPlayer } from "./spotifyPlayer";
+import { PlayerSettings, WebviewMessage } from "./types";
 
 export class PlayerViewProvider implements vscode.WebviewViewProvider {
     private view?: vscode.WebviewView;
-    private index = 0;
-    private state: PlayerState = { ...FAKE_SONGS[0] };
 
     constructor(
         private readonly extensionUri: vscode.Uri,
         private readonly auth: SpotifyAuth,
+        private readonly player: SpotifyPlayer,
     ) {}
 
     async resolveWebviewView(view: vscode.WebviewView) {
@@ -48,6 +23,11 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         view.webview.onDidReceiveMessage((msg: WebviewMessage) =>
             this.handle(msg),
         );
+        view.onDidChangeVisibility(() => this.sendAuth());
+        view.onDidDispose(() => {
+            this.view = undefined;
+            this.player.stop();
+        });
         view.webview.html = await this.getHtml(view.webview, mediaRoot);
     }
 
@@ -70,47 +50,61 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
             "sidetracked.connected",
             status === "connected",
         );
+
+        // Only ask Spotify for updates while someone can see them.
+        if (status !== "connected") {
+            this.player.reset();
+        } else if (this.view?.visible) {
+            this.player.start();
+        } else {
+            this.player.stop();
+        }
     }
 
-    private sendState() {
-        this.view?.webview.postMessage({ type: "state", state: this.state });
+    sendPlayback() {
+        this.view?.webview.postMessage({
+            type: "playback",
+            playback: this.player.latest,
+        });
     }
 
     private handle(msg: WebviewMessage) {
         switch (msg.type) {
             case "ready":
                 this.sendSettings();
+                this.sendPlayback();
                 this.sendAuth();
                 break;
             case "connect":
                 this.auth.connect();
-                return;
-            case "toggle":
-                this.state.isPlaying = !this.state.isPlaying;
                 break;
-            case "next":
-                this.skip(1);
+            case "openSpotify":
+                this.openSpotify();
                 break;
-            case "previous":
-                this.skip(-1);
+            case "openSong":
+                this.openSong();
                 break;
-            case "seek":
-                this.state.positionMs = msg.positionMs;
-                break;
-            case "volume":
-                this.state.volumePercent = msg.volumePercent;
-                break;
+            default:
+                this.sendPlayback();
         }
-        this.sendState();
     }
 
-    private skip(step: number) {
-        const count = FAKE_SONGS.length;
-        this.index = (this.index + step + count) % count;
-        this.state = {
-            ...FAKE_SONGS[this.index],
-            volumePercent: this.state.volumePercent,
-        };
+    private async openSpotify() {
+        const opened = await vscode.env.openExternal(
+            vscode.Uri.parse("spotify:"),
+        );
+        if (!opened) {
+            vscode.env.openExternal(
+                vscode.Uri.parse("https://open.spotify.com"),
+            );
+        }
+    }
+
+    private openSong() {
+        const url = this.player.latest?.state?.url;
+        if (url) {
+            vscode.env.openExternal(vscode.Uri.parse(url));
+        }
     }
 
     private async getHtml(webview: vscode.Webview, mediaRoot: vscode.Uri) {

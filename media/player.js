@@ -5,6 +5,9 @@ let lastVolume = 50; // what unmuting goes back to
 let settings = {};
 let artColor = "";
 let currentSong = "";
+let auth = "";
+let playback; // undefined until Spotify answers for the first time
+let clock = { positionMs: 0, updatedAt: 0 }; // where the song was, and when
 let direction = "forward"; // which way the next song slides
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -36,26 +39,84 @@ function setVolume(volumePercent) {
     vscode.postMessage({ type: "volume", volumePercent });
 }
 
+// Shows either the player or a message with a button.
+function render() {
+    const isConnected = auth === "connected";
+    const state = isConnected ? playback?.state : undefined;
+    document.body.dataset.screen = state ? "player" : "notice";
+    if (state) {
+        renderState(state);
+        return;
+    }
+
+    currentSong = ""; // so the next song appears without sliding
+    document.body.classList.remove("playing");
+    const connect =
+        auth === "setup"
+            ? "Set Up Spotify"
+            : auth === "signedOut"
+              ? "Connect Spotify"
+              : "";
+    $("notice").textContent = connect
+        ? "Connect Spotify to see and control your music."
+        : (playback?.notice ?? "");
+    $("action").textContent = connect || "Open Spotify";
+    $("action").hidden = !connect && !playback?.canOpenSpotify;
+}
+
+function getPosition(state) {
+    const passed = state.isPlaying ? Date.now() - clock.updatedAt : 0;
+    return Math.min(clock.positionMs + passed, state.durationMs);
+}
+
+function syncClock(state, isSameSong) {
+    const { positionMs, updatedAt } = state;
+    const latest = positionMs + (state.isPlaying ? Date.now() - updatedAt : 0);
+    const isClose = Math.abs(latest - getPosition(state)) < 1500;
+    const wasPlaying = document.body.classList.contains("playing");
+    if (!(isSameSong && wasPlaying && state.isPlaying && isClose)) {
+        clock = { positionMs, updatedAt };
+    }
+}
+
+function renderPosition() {
+    const state = playback?.state;
+    if (!state || $("seek").matches(":active")) {
+        return; // don't pull the slider away while it's being dragged
+    }
+    const position = getPosition(state);
+    setSlider($("seek"), position, state.durationMs);
+    $("position").textContent = formatTime(position);
+}
+
 function renderState(state) {
     $("playlist").hidden = !state.playlist;
     setLine($("playlist"), `Playing from: ${state.playlist}`);
 
+    for (const link of [$("art-frame"), $("title")]) {
+        link.tabIndex = state.url ? 0 : -1;
+        link.ariaDisabled = String(!state.url);
+        link.title = state.url ? "Open in Spotify" : "";
+    }
+
     const song = [state.title, state.artist, state.album, state.artUrl].join(
         "\n",
     );
+    syncClock(state, song === currentSong);
     if (song !== currentSong) {
         changeSong(song, state);
     }
 
-    setSlider($("seek"), state.positionMs, state.durationMs);
-    $("position").textContent = formatTime(state.positionMs);
+    renderPosition();
     $("duration").textContent = formatTime(state.durationMs);
 
     if (state.volumePercent > 0) {
         lastVolume = state.volumePercent;
     }
-    setSlider($("volume"), state.volumePercent, 100);
-    showVolumeLevel();
+    if (!$("volume").matches(":active")) {
+        setSlider($("volume"), state.volumePercent, 100);
+        showVolumeLevel();
+    }
     $("mute").setAttribute(
         "aria-label",
         state.volumePercent ? "Mute" : "Unmute",
@@ -356,21 +417,36 @@ new ResizeObserver(() => {
     places = newPlaces;
 }).observe(document.body);
 
-$("connect").addEventListener("click", () => {
-    vscode.postMessage({ type: "connect" });
+$("action").addEventListener("click", () => {
+    const type = auth === "connected" ? "openSpotify" : "connect";
+    vscode.postMessage({ type });
 });
 
+for (const link of [$("art-frame"), $("title")]) {
+    const open = () => vscode.postMessage({ type: "openSong" });
+    link.addEventListener("click", open);
+    link.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            open();
+        }
+    });
+}
+
+setInterval(renderPosition, 500);
+
 window.addEventListener("message", (event) => {
-    if (event.data.type === "state") {
-        renderState(event.data.state);
-    } else if (event.data.type === "settings") {
+    const { type } = event.data;
+    if (type === "settings") {
         renderSettings(event.data.settings);
-    } else if (event.data.type === "auth") {
-        document.body.dataset.auth = event.data.status;
-        $("connect").textContent =
-            event.data.status === "setup"
-                ? "Set Up Spotify"
-                : "Connect Spotify";
+    } else if (type === "playback") {
+        playback = event.data.playback;
+        render();
+    } else if (type === "auth") {
+        auth = event.data.status;
+        if (auth !== "connected") {
+            playback = undefined;
+        }
+        render();
     }
 });
 

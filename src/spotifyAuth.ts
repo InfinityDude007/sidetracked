@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "crypto";
 import { createServer } from "http";
 import { AddressInfo } from "net";
 import * as vscode from "vscode";
+import { fetchWithTimeout } from "./http";
 import { AuthStatus } from "./types";
 
 const AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
@@ -16,7 +17,6 @@ const SCOPES = [
 // When logging in, Spotify accepts any port on 127.0.0.1 as long as the path matches, so we can use a free one.
 const REGISTERED_REDIRECT = "http://127.0.0.1:8000/callback";
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
-const REQUEST_TIMEOUT_MS = 15 * 1000;
 const SECRET_KEY = "sidetracked.tokens";
 
 interface Tokens {
@@ -101,13 +101,13 @@ export class SpotifyAuth {
         await this.secrets.delete(SECRET_KEY);
     }
 
-    /** A token that works right now, or undefined if the user must log in. */
-    async getAccessToken(): Promise<string | undefined> {
+    async getAccessToken(rejected?: string): Promise<string | undefined> {
         const tokens = await this.load();
         if (!tokens) {
             return undefined;
         }
-        if (Date.now() < tokens.expiresAt - 60_000) {
+        const isFresh = Date.now() < tokens.expiresAt - 60_000;
+        if (isFresh && tokens.accessToken !== rejected) {
             return tokens.accessToken;
         }
         // Several requests may need a new token at once. Only ask for one.
@@ -334,18 +334,10 @@ async function waitForCode(
 async function requestTokens(
     body: Record<string, string>,
 ): Promise<TokenResponse> {
-    const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-    const timeout = new Promise<never>((_resolve, reject) => {
-        signal.addEventListener("abort", () =>
-            reject(new Error("Spotify took too long to answer. Try again.")),
-        );
-    });
-    const request = fetch(TOKEN_URL, {
+    const response = await fetchWithTimeout(TOKEN_URL, {
         method: "POST",
         body: new URLSearchParams(body), // sets the right Content-Type
-        signal,
     });
-    const response = await Promise.race([request, timeout]);
     if (response.ok) {
         return (await response.json()) as TokenResponse;
     }

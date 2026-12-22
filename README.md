@@ -1,6 +1,4 @@
-<img src="https://raw.githubusercontent.com/InfinityDude007/sidetracked/main/images/icon.png" alt="Sidetracked logo" width="96" />
-
-# Sidetracked
+# <img src="https://raw.githubusercontent.com/InfinityDude007/sidetracked/main/images/icon.png" alt="" width="36" /> Sidetracked
 
 See and control your Spotify music from the Explorer sidebar in VS Code.
 

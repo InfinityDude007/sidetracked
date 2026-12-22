@@ -9,5 +9,10 @@ export function activate(context: vscode.ExtensionContext) {
             "sidetracked.player",
             provider,
         ),
+        vscode.workspace.onDidChangeConfiguration((event) => {
+            if (event.affectsConfiguration("sidetracked")) {
+                provider.sendSettings();
+            }
+        }),
     );
 }

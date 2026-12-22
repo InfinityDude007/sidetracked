@@ -21,6 +21,40 @@
                     "icon": "$(music)"
                 }
             ]
+        },
+        "configuration": {
+            "title": "Sidetracked",
+            "properties": {
+                "sidetracked.albumArtStyle": {
+                    "type": "string",
+                    "enum": [
+                        "square",
+                        "vinyl"
+                    ],
+                    "default": "square",
+                    "description": "Show album art as a square or a spinning vinyl."
+                },
+                "sidetracked.accentSource": {
+                    "type": "string",
+                    "enum": [
+                        "theme",
+                        "custom",
+                        "albumArt"
+                    ],
+                    "enumDescriptions": [
+                        "Match your VS Code theme.",
+                        "Use the color set in Accent Color.",
+                        "Use the main color of the current album art."
+                    ],
+                    "default": "theme",
+                    "description": "Where the player's accent color comes from."
+                },
+                "sidetracked.accentColor": {
+                    "type": "string",
+                    "default": "#1db954",
+                    "description": "Any CSS color, such as #1db954. Used when Accent Source is custom."
+                }
+            }
         }
     },
     "scripts": {

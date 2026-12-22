@@ -1,22 +1,76 @@
+/*
+ * Visualizer, volume and timeline adapted from:
+ * From Uiverse.io by Angek-Dev - https://uiverse.io/Angek-Dev/hard-ladybug-72
+ * MIT License, Copyright (c) csozidev (Csőke Zalán), Angek-Dev (Angel Dev)
+ *
+ * Spinning vinyl adapted from:
+ * From Uiverse.io by hoshikawamaki - https://uiverse.io/hoshikawamaki/pretty-panther-5
+ * MIT License, Copyright (c) hoshikawamaki (Haruhi Yunona)
+ */
+
+/* ---------- Base: medium panel, art beside the text ---------- */
+
 body {
-    padding: 10px 12px;
+    --accent: var(--vscode-button-background);
+    --track: color-mix(in srgb, var(--vscode-foreground) 25%, transparent);
+    --art-size: 72px;
+
+    box-sizing: border-box;
+    height: 100vh;
+    margin: 0;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    overflow: hidden;
     color: var(--vscode-foreground);
+}
+
+.muted {
+    font-size: 0.9em;
+    color: var(--vscode-descriptionForeground);
+}
+
+.playlist,
+.info > div {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.playlist {
+    flex: none;
+}
+.playlist:empty {
+    display: none;
 }
 
 .track {
     display: flex;
-    gap: 10px;
+    gap: 12px;
     align-items: center;
 }
+.info {
+    min-width: 0;
+}
+.title {
+    font-size: 1.2em;
+    font-weight: 600;
+}
+
+/* ---------- Album art ---------- */
+
 .art {
     position: relative;
-    flex: 0 0 64px;
-    height: 64px;
+    box-sizing: border-box;
+    flex: none;
+    width: var(--art-size);
+    height: var(--art-size);
     display: grid;
     place-items: center;
-    font-size: 24px;
-    border-radius: 4px;
     overflow: hidden;
+    border-radius: 6px;
+    font-size: calc(var(--art-size) * 0.4);
     background: var(--vscode-editorWidget-background);
 }
 .art img {
@@ -26,44 +80,75 @@ body {
     object-fit: cover;
 }
 
-.info {
-    min-width: 0;
+.art.vinyl {
+    border: 3px solid #a1a1aa;
+    border-radius: 50%;
+    color: #a1a1aa;
+    background: repeating-radial-gradient(circle, #111 0 2px, #262626 3px 4px);
+    animation: spin 3s linear infinite paused;
 }
-.info > div {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+.art.vinyl span {
+    align-self: start;
+    font-size: calc(var(--art-size) * 0.22);
 }
-.title {
-    font-weight: 600;
+.art.vinyl::after {
+    content: "";
+    position: absolute;
+    box-sizing: border-box;
+    width: 24%;
+    height: 24%;
+    border: 3px solid #a1a1aa;
+    border-radius: 50%;
+    background: #fff;
 }
-.muted {
-    font-size: 0.9em;
-    color: var(--vscode-descriptionForeground);
+.playing .art.vinyl {
+    animation-play-state: running;
 }
 
-#seek {
+/* ---------- Sliders ---------- */
+
+input[type="range"] {
+    appearance: none;
+    display: block;
     width: 100%;
-    margin: 12px 0 2px;
-    accent-color: var(--vscode-button-background);
+    height: 5px;
+    margin: 0;
+    border-radius: 3px;
+    background: linear-gradient(
+        to right,
+        var(--accent) var(--fill, 0%),
+        var(--track) var(--fill, 0%)
+    );
+    cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--vscode-foreground);
 }
 .times {
     display: flex;
     justify-content: space-between;
+    margin-top: 5px;
+    font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Controls ---------- */
+
 .controls {
-    display: flex;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 1fr auto auto auto 1fr;
     align-items: center;
-    gap: 12px;
-    margin-top: 6px;
+    gap: 4px;
 }
 button {
+    flex: none;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     padding: 0;
     border: none;
     border-radius: 50%;
@@ -72,16 +157,21 @@ button {
     cursor: pointer;
 }
 button:hover {
-    background: var(--vscode-toolbar-hoverBackground);
+    color: var(--accent);
 }
 button.main {
-    width: 34px;
-    height: 34px;
-    color: var(--vscode-button-foreground);
-    background: var(--vscode-button-background);
+    width: 32px;
+    height: 32px;
+    color: oklch(from var(--accent) clamp(0, (0.65 - l) * 1000, 1) 0 0);
+    background: var(--accent);
 }
 button.main:hover {
-    background: var(--vscode-button-hoverBackground);
+    filter: brightness(1.15);
+}
+button:focus-visible,
+input:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 2px;
 }
 svg {
     width: 16px;
@@ -90,9 +180,142 @@ svg {
 }
 
 .pause,
-.playing .play {
+.playing .play,
+.muted-volume .wave {
     display: none;
 }
 .playing .pause {
     display: block;
+}
+
+.volume {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+.volume input {
+    max-width: 70px;
+    min-width: 0;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.volume:hover input,
+.volume:focus-within input {
+    opacity: 1;
+}
+
+.visualizer {
+    justify-self: end;
+    display: flex;
+    gap: 2px;
+    height: 18px;
+}
+.visualizer i {
+    width: 2px;
+    background: var(--accent);
+    transform: scaleY(0.1);
+    transform-origin: bottom;
+}
+.playing .visualizer i {
+    animation: bounce 1s ease-in-out infinite;
+}
+.visualizer i:nth-child(1) {
+    animation-delay: 0.2s;
+}
+.visualizer i:nth-child(2) {
+    animation-delay: 0.5s;
+}
+.visualizer i:nth-child(3) {
+    animation-delay: 0.6s;
+}
+.visualizer i:nth-child(5) {
+    animation-delay: 0.4s;
+}
+
+@keyframes bounce {
+    0%,
+    100% {
+        transform: scaleY(0.1);
+    }
+    33% {
+        transform: scaleY(0.6);
+    }
+    66% {
+        transform: scaleY(0.9);
+    }
+}
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ---------- Tall panel: big centred art, text underneath ---------- */
+
+@media (min-height: 340px) {
+    body {
+        --art-size: min(100vw - 24px, 100vh - 210px, 320px);
+        gap: 14px;
+        text-align: center;
+    }
+    .track {
+        flex-direction: column;
+    }
+    .info {
+        width: 100%;
+    }
+}
+
+/* ---------- Getting shorter: drop the least important things first ---------- */
+
+@media (max-height: 210px) {
+    .playlist {
+        display: none;
+    }
+}
+@media (max-height: 185px) {
+    body {
+        --art-size: 52px;
+        gap: 8px;
+    }
+    .album {
+        display: none;
+    }
+}
+@media (max-height: 155px) {
+    body {
+        --art-size: 38px;
+    }
+    .times {
+        display: none;
+    }
+}
+
+/* ---------- Getting narrower ---------- */
+
+@media (max-width: 260px) {
+    .volume input {
+        display: none;
+    }
+}
+@media (max-width: 230px) and (max-height: 339px) {
+    body {
+        --art-size: 40px;
+    }
+}
+@media (max-width: 190px) and (max-height: 339px) {
+    .art {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .art.vinyl,
+    .playing .visualizer i {
+        animation: none;
+    }
+    .playing .visualizer i {
+        transform: scaleY(0.6);
+    }
 }

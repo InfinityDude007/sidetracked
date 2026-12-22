@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; img-src https://i.scdn.co; style-src {{cspSource}}; script-src {{cspSource}};"
+        />
+        <link rel="stylesheet" href="{{cssUri}}" />
+    </head>
+    <body>
+        <div id="playlist" class="playlist muted"></div>
+
+        <div class="track">
+            <div id="art-frame" class="art">
+                <span>♪</span>
+                <img id="art" alt="" crossorigin="anonymous" hidden />
+            </div>
+            <div class="info">
+                <div id="title" class="title">Nothing playing</div>
+                <div id="artist" class="artist muted"></div>
+                <div id="album" class="album muted"></div>
+            </div>
+        </div>
+
+        <div class="timeline">
+            <input
+                id="seek"
+                type="range"
+                min="0"
+                max="1"
+                value="0"
+                aria-label="Song position"
+            />
+            <div class="times muted">
+                <span id="position">0:00</span>
+                <span id="duration">0:00</span>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="volume">
+                <button id="mute" aria-label="Mute">
+                    <svg viewBox="0 0 24 24">
+                        <path
+                            d="M11.26 3.69A1.2 1.2 0 0 1 12 4.8v14.4a1.2 1.2 0 0 1-2.05.85L5.5 15.6H2.4a1.2 1.2 0 0 1-1.2-1.2V9.6a1.2 1.2 0 0 1 1.2-1.2h3.1l4.45-4.45a1.2 1.2 0 0 1 1.31-.26Z"
+                        />
+                        <path
+                            class="wave"
+                            d="M14.2 6.9a1.2 1.2 0 0 1 1.7 0 7.2 7.2 0 0 1 0 10.2 1.2 1.2 0 1 1-1.7-1.7 4.8 4.8 0 0 0 0-6.8 1.2 1.2 0 0 1 0-1.7Z"
+                        />
+                    </svg>
+                </button>
+                <input
+                    id="volume"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="0"
+                    aria-label="Volume"
+                />
+            </div>
+
+            <button id="previous" aria-label="Previous">
+                <svg viewBox="0 0 16 16">
+                    <path d="M3 3h2v10H3zM13 3v10L6 8z" />
+                </svg>
+            </button>
+            <button id="toggle" class="main" aria-label="Play">
+                <svg class="play" viewBox="0 0 16 16">
+                    <path d="M5 3l8 5-8 5z" />
+                </svg>
+                <svg class="pause" viewBox="0 0 16 16">
+                    <path d="M4 3h3v10H4zM9 3h3v10H9z" />
+                </svg>
+            </button>
+            <button id="next" aria-label="Next">
+                <svg viewBox="0 0 16 16">
+                    <path d="M11 3h2v10h-2zM3 3v10l7-5z" />
+                </svg>
+            </button>
+
+            <div class="visualizer" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i>
+            </div>
+        </div>
+
+        <script src="{{jsUri}}"></script>
+    </body>
+</html>

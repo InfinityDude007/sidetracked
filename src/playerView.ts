@@ -1,24 +1,28 @@
 import * as vscode from "vscode";
-import { PlayerState, WebviewMessage } from "./types";
+import { PlayerSettings, PlayerState, WebviewMessage } from "./types";
 
 const FAKE_SONGS: PlayerState[] = [
     {
         title: "Merge Conflict",
         artist: "The Rebasers",
         album: "Force Push",
-        artUrl: "",
+        playlist: "Late Night Debugging",
+        artUrl: "https://i.scdn.co/image/ab67616d00001e02255e131abc1410833be95673",
         isPlaying: true,
         positionMs: 42000,
         durationMs: 201000,
+        volumePercent: 60,
     },
     {
-        title: "Works On My Machine",
+        title: "Works On My Machine (Extended Production Mix)",
         artist: "Localhost",
         album: "Port 3000",
-        artUrl: "",
+        playlist: "Late Night Debugging",
+        artUrl: "https://i.scdn.co/image/ab67616d00001e028863bc11d2aa12b54f5aeb36",
         isPlaying: true,
         positionMs: 0,
         durationMs: 178000,
+        volumePercent: 60,
     },
 ];
 
@@ -29,7 +33,7 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
 
     constructor(private readonly extensionUri: vscode.Uri) {}
 
-    resolveWebviewView(view: vscode.WebviewView) {
+    async resolveWebviewView(view: vscode.WebviewView) {
         this.view = view;
         const mediaRoot = vscode.Uri.joinPath(this.extensionUri, "media");
 
@@ -40,13 +44,28 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         view.webview.onDidReceiveMessage((msg: WebviewMessage) =>
             this.handle(msg),
         );
-        view.webview.html = this.getHtml(view.webview, mediaRoot);
+        view.webview.html = await this.getHtml(view.webview, mediaRoot);
+    }
+
+    sendSettings() {
+        const config = vscode.workspace.getConfiguration("sidetracked");
+        const settings: PlayerSettings = {
+            albumArtStyle: config.get("albumArtStyle", "square"),
+            accentSource: config.get("accentSource", "theme"),
+            accentColor: config.get("accentColor", "#1db954"),
+        };
+        this.view?.webview.postMessage({ type: "settings", settings });
+    }
+
+    private sendState() {
+        this.view?.webview.postMessage({ type: "state", state: this.state });
     }
 
     private handle(msg: WebviewMessage) {
         switch (msg.type) {
             case "ready":
-                break; // nothing to change, just send the state below
+                this.sendSettings();
+                break;
             case "toggle":
                 this.state.isPlaying = !this.state.isPlaying;
                 break;
@@ -59,59 +78,36 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
             case "seek":
                 this.state.positionMs = msg.positionMs;
                 break;
+            case "volume":
+                this.state.volumePercent = msg.volumePercent;
+                break;
         }
-        this.view?.webview.postMessage({ type: "state", state: this.state });
+        this.sendState();
     }
 
     private skip(step: number) {
         const count = FAKE_SONGS.length;
         this.index = (this.index + step + count) % count;
-        this.state = { ...FAKE_SONGS[this.index] };
+        this.state = {
+            ...FAKE_SONGS[this.index],
+            volumePercent: this.state.volumePercent,
+        };
     }
 
-    private getHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
-        const css = webview.asWebviewUri(
-            vscode.Uri.joinPath(mediaRoot, "player.css"),
-        );
-        const js = webview.asWebviewUri(
-            vscode.Uri.joinPath(mediaRoot, "player.js"),
-        );
+    private async getHtml(webview: vscode.Webview, mediaRoot: vscode.Uri) {
+        const uri = (file: string) => vscode.Uri.joinPath(mediaRoot, file);
+        const bytes = await vscode.workspace.fs.readFile(uri("player.html"));
 
-        return `<!DOCTYPE html>
-            <html lang="en">
-                <head>
-                    <meta charset="UTF-8">
-                    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://i.scdn.co; style-src ${webview.cspSource}; script-src ${webview.cspSource};">
-                    <link rel="stylesheet" href="${css}">
-                </head>
-                <body>
-                    <div class="track">
-                        <div class="art"><span>♪</span><img id="art" alt="" hidden></div>
-                        <div class="info">
-                            <div id="title" class="title">Nothing playing</div>
-                            <div id="artist" class="muted"></div>
-                            <div id="album" class="muted"></div>
-                        </div>
-                    </div>
-
-                    <input id="seek" type="range" min="0" max="1" value="0" aria-label="Song position">
-                    <div class="times muted"><span id="position">0:00</span><span id="duration">0:00</span></div>
-
-                    <div class="controls">
-                        <button id="previous" aria-label="Previous">
-                            <svg viewBox="0 0 16 16"><path d="M3 3h2v10H3zM13 3v10L6 8z"/></svg>
-                        </button>
-                        <button id="toggle" class="main" aria-label="Play">
-                            <svg class="play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>
-                            <svg class="pause" viewBox="0 0 16 16"><path d="M4 2h3v12H4zM9 2h3v12H9z"/></svg>
-                        </button>
-                        <button id="next" aria-label="Next">
-                            <svg viewBox="0 0 16 16"><path d="M11 3h2v10h-2zM3 3v10l7-5z"/></svg>
-                        </button>
-                    </div>
-
-                    <script src="${js}"></script>
-                </body>
-            </html>`;
+        return new TextDecoder()
+            .decode(bytes)
+            .replaceAll("{{cspSource}}", webview.cspSource)
+            .replaceAll(
+                "{{cssUri}}",
+                `${webview.asWebviewUri(uri("player.css"))}`,
+            )
+            .replaceAll(
+                "{{jsUri}}",
+                `${webview.asWebviewUri(uri("player.js"))}`,
+            );
     }
 }

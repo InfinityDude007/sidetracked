@@ -226,6 +226,8 @@ async function askForClientId(): Promise<string | undefined> {
                 "1. In Spotify's dashboard, choose Create app.",
                 `2. Add this Redirect URI: ${REGISTERED_REDIRECT}`,
                 "3. Save, then copy the app's Client ID.",
+                "",
+                "By connecting, you agree to Sidetracked's terms and privacy policy, linked in its README.",
             ].join("\n"),
         },
         openDashboard,

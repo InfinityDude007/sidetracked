@@ -1,11 +1,14 @@
 .vscode/**
 .vscode-test/**
 src/**
+out/test/**
+images/icon.svg
+images/screenshot.png
 .gitignore
-.yarnrc
-vsc-extension-quickstart.md
+package-lock.json
 **/tsconfig.json
 **/eslint.config.mjs
 **/*.map
 **/*.ts
 **/.vscode-test.*
+**/*.vsix

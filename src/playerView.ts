@@ -110,21 +110,19 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         }
     }
 
-    private async openSpotify() {
-        const opened = await vscode.env.openExternal(
-            vscode.Uri.parse("spotify:"),
-        );
+    private async openSpotify(url = "https://open.spotify.com") {
+        const page = vscode.Uri.parse(url);
+        const inApp = `spotify:${page.path.slice(1).replaceAll("/", ":")}`;
+        const opened = await vscode.env.openExternal(vscode.Uri.parse(inApp));
         if (!opened) {
-            vscode.env.openExternal(
-                vscode.Uri.parse("https://open.spotify.com"),
-            );
+            vscode.env.openExternal(page);
         }
     }
 
     private openSong() {
         const url = this.player.latest?.state?.url;
         if (url) {
-            vscode.env.openExternal(vscode.Uri.parse(url));
+            this.openSpotify(url);
         }
     }
 

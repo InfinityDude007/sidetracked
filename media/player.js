@@ -11,6 +11,8 @@ let clock = { positionMs: 0, updatedAt: 0 }; // where the song was, and when
 let direction = "forward"; // which way the next song slides
 let skippedAt = 0;
 
+const songLinks = document.querySelectorAll("#art-frame, #title, .logo");
+
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 function formatTime(ms) {
@@ -64,6 +66,7 @@ function render() {
         : (playback?.notice ?? "");
     $("action").textContent = connect || "Open Spotify";
     $("action").hidden = !connect && !playback?.canOpenSpotify;
+    $("legal").hidden = !connect;
 }
 
 function getPosition(state) {
@@ -95,7 +98,7 @@ function renderState(state) {
     $("playlist").hidden = !state.playlist;
     setLine($("playlist"), `Playing from: ${state.playlist}`);
 
-    for (const link of [$("art-frame"), $("title")]) {
+    for (const link of songLinks) {
         link.tabIndex = state.url ? 0 : -1;
         link.ariaDisabled = String(!state.url);
         link.title = state.url ? "Open in Spotify" : "";
@@ -434,7 +437,7 @@ $("action").addEventListener("click", () => {
     vscode.postMessage({ type });
 });
 
-for (const link of [$("art-frame"), $("title")]) {
+for (const link of songLinks) {
     const open = () => vscode.postMessage({ type: "openSong" });
     link.addEventListener("click", open);
     link.addEventListener("keydown", (event) => {

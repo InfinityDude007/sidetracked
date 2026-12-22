@@ -1,71 +1,58 @@
-# sidetracked README
+# Sidetracked
 
-This is the README for your extension "sidetracked". After writing up a brief description, we recommend including the following sections.
+See and control your Spotify music from the Explorer sidebar in VS Code.
+
+![Sidetracked in three sizes: tall, medium and small](https://raw.githubusercontent.com/InfinityDude007/sidetracked/main/images/screenshot.png)
+
+_The cover art and song in this picture are made up._
 
 ## Features
 
-Describe specific features of your extension including screenshots of your extension in action. Image paths are relative to this README file.
+- Album art, song, artist, album and playlist name
+- Play, pause, skip, seek and volume
+- Works with whichever device Spotify is playing on, including your phone
+- Rearranges itself to fit the space you give it
+- Colors from your theme, the album art, or your own choice
 
-For example if there is an image subfolder under your extension project workspace:
+Sidetracked is a remote control. The music plays in Spotify, not in VS Code.
 
-\!\[feature X\]\(images/feature-x.png\)
+## Setup
 
-> Tip: Many popular extensions utilize animations. This is an excellent way to show off your extension! We recommend short, focused animations that are easy to follow.
+You need **Spotify Premium** and your own free Spotify app, which takes about two minutes to make.
 
-## Requirements
+1. Open the **Sidetracked** section in the Explorer sidebar and click **Set Up Spotify**.
+2. Click **Copy Address and Open Dashboard**, then log in and choose **Create app**.
+3. Enter any name and description. Paste the copied address, `http://127.0.0.1:8000/callback`, as the **Redirect URI**, and select **Web API**.
+4. Save, copy the app's **Client ID**, and paste it into VS Code. Sidetracked never needs the client secret.
+5. Approve the connection in your browser.
 
-If you have any requirements or dependencies, add a section describing those and how to install and configure them.
+## Settings
 
-## Extension Settings
+| Setting                    | What it does                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| `sidetracked.clientId`     | The Client ID of your Spotify app                                             |
+| `sidetracked.coverGlow`    | Shows a soft moving glow behind the album cover                               |
+| `sidetracked.accentSource` | Takes the accent color from your `theme`, the `albumArt`, or a `custom` color |
+| `sidetracked.accentColor`  | The color to use when the source is `custom`                                  |
 
-Include if your extension adds any VS Code settings through the `contributes.configuration` extension point.
+The glow and the small bars move to a made-up beat. They don't listen to your music.
 
-For example:
+## Disconnecting
 
-This extension contributes the following settings:
+Run **Sidetracked: Disconnect from Spotify** from the Command Palette, or choose it from the panel's `...` menu. This deletes your saved login right away. You can also remove your app's access on [Spotify's website](https://www.spotify.com/account/apps/).
 
-* `myExtension.enable`: Enable/disable this extension.
-* `myExtension.thing`: Set to `blah` to do something.
+## Good to know
 
-## Known Issues
+- If the panel says nothing is playing, start a song in Spotify first.
+- Some devices, such as iPhones, don't let other apps change their volume.
+- Spotify asks you to log in again about every six months.
 
-Calling out known issues can help limit users opening duplicate issues against your extension.
+## Privacy and terms
 
-## Release Notes
+Sidetracked talks only to Spotify and has no server, analytics or ads. By using it you agree to the [terms](https://github.com/InfinityDude007/sidetracked/blob/main/TERMS.md) and [privacy policy](https://github.com/InfinityDude007/sidetracked/blob/main/PRIVACY.md).
 
-Users appreciate release notes as you update your extension.
+Sidetracked is not made or endorsed by Spotify. Spotify is a trademark of Spotify AB.
 
-### 1.0.0
+## Credits
 
-Initial release of ...
-
-### 1.0.1
-
-Fixed issue #.
-
-### 1.1.0
-
-Added features X, Y, and Z.
-
----
-
-## Following extension guidelines
-
-Ensure that you've read through the extensions guidelines and follow the best practices for creating your extension.
-
-* [Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
-
-## Working with Markdown
-
-You can author your README using Visual Studio Code. Here are some useful editor keyboard shortcuts:
-
-* Split the editor (`Cmd+\` on macOS or `Ctrl+\` on Windows and Linux).
-* Toggle preview (`Shift+Cmd+V` on macOS or `Shift+Ctrl+V` on Windows and Linux).
-* Press `Ctrl+Space` (Windows, Linux, macOS) to see a list of Markdown snippets.
-
-## For more information
-
-* [Visual Studio Code's Markdown Support](http://code.visualstudio.com/docs/languages/markdown)
-* [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
-
-**Enjoy!**
+The bars and sliders are adapted from [a design by Angek-Dev](https://uiverse.io/Angek-Dev/hard-ladybug-72) on Uiverse.io (MIT License).

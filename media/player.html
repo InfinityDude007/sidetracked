@@ -4,7 +4,7 @@
         <meta charset="UTF-8" />
         <meta
             http-equiv="Content-Security-Policy"
-            content="default-src 'none'; img-src https://i.scdn.co; style-src {{cspSource}}; script-src {{cspSource}};"
+            content="default-src 'none'; img-src https://i.scdn.co {{cspSource}}; style-src {{cspSource}}; script-src {{cspSource}};"
         />
         <link rel="stylesheet" href="{{cssUri}}" />
     </head>
@@ -12,6 +12,18 @@
         <div class="notice">
             <div id="notice"></div>
             <button id="action" hidden></button>
+            <div id="legal" class="muted" hidden>
+                By connecting, you agree to the
+                <a
+                    href="https://github.com/InfinityDude007/sidetracked/blob/main/TERMS.md"
+                    >terms</a
+                >
+                and
+                <a
+                    href="https://github.com/InfinityDude007/sidetracked/blob/main/PRIVACY.md"
+                    >privacy policy</a
+                >.
+            </div>
         </div>
 
         <div id="playlist" class="playlist muted" hidden><span></span></div>
@@ -33,6 +45,7 @@
                 <div id="artist" class="artist muted"><span></span></div>
                 <div id="album" class="album muted"><span></span></div>
             </div>
+            <div class="logo small" role="link" aria-label="Spotify"></div>
         </div>
 
         <div class="timeline">
@@ -46,6 +59,7 @@
             />
             <div class="times muted">
                 <span id="position">0:00</span>
+                <div class="logo" role="link" aria-label="Spotify"></div>
                 <span id="duration">0:00</span>
             </div>
         </div>

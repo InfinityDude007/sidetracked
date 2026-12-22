@@ -1,9 +1,11 @@
-# Change Log
+# Changelog
 
-All notable changes to the "sidetracked" extension will be documented in this file.
+## 0.1.0 - 2026-12-23
 
-Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
+First release.
 
-## [Unreleased]
-
-- Initial release
+- See the current song, album art and playlist in the Explorer sidebar
+- Play, pause, skip, seek and change the volume
+- Connect with your own Spotify app
+- Accent color from your theme, the album art, or a custom color
+- Optional glow behind the album cover

@@ -2,7 +2,21 @@
     "name": "sidetracked",
     "displayName": "Sidetracked",
     "description": "Control Spotify from your Explorer sidebar.",
-    "version": "0.0.1",
+    "version": "0.1.0",
+    "publisher": "armaanjhanji",
+    "license": "MIT",
+    "icon": "images/icon.png",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/InfinityDude007/sidetracked.git"
+    },
+    "keywords": [
+        "spotify",
+        "music",
+        "player",
+        "now playing",
+        "sidebar"
+    ],
     "engines": {
         "vscode": "^1.150.0"
     },
@@ -105,6 +119,7 @@
         "watch": "tsc -watch -p ./",
         "pretest": "npm run compile && npm run lint",
         "lint": "eslint src",
+        "package": "npx @vscode/vsce package",
         "test": "vscode-test"
     },
     "devDependencies": {

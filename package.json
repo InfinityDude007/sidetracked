@@ -71,14 +71,10 @@
                     "scope": "application",
                     "description": "The Client ID of your own Spotify app. Run 'Sidetracked: Connect to Spotify' for the steps."
                 },
-                "sidetracked.albumArtStyle": {
-                    "type": "string",
-                    "enum": [
-                        "square",
-                        "vinyl"
-                    ],
-                    "default": "square",
-                    "description": "Show album art as a square or a spinning vinyl."
+                "sidetracked.coverGlow": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show a soft moving glow behind the album cover."
                 },
                 "sidetracked.accentSource": {
                     "type": "string",

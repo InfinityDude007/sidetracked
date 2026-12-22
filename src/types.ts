@@ -20,6 +20,7 @@ export interface Playback {
 }
 
 export interface PlayerSettings {
+    coverGlow: boolean;
     accentSource: "theme" | "custom" | "albumArt";
     accentColor: string;
 }

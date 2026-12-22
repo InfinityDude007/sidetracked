@@ -34,6 +34,7 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
     sendSettings() {
         const config = vscode.workspace.getConfiguration("sidetracked");
         const settings: PlayerSettings = {
+            coverGlow: config.get("coverGlow", true),
             accentSource: config.get("accentSource", "theme"),
             accentColor: config.get("accentColor", "#1db954"),
         };
@@ -137,6 +138,10 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
             .replaceAll(
                 "{{cssUri}}",
                 `${webview.asWebviewUri(uri("player.css"))}`,
+            )
+            .replaceAll(
+                "{{visualizerUri}}",
+                `${webview.asWebviewUri(uri("visualizer.js"))}`,
             )
             .replaceAll(
                 "{{jsUri}}",

@@ -2,10 +2,6 @@
  * Visualizer, volume and timeline adapted from:
  * From Uiverse.io by Angek-Dev - https://uiverse.io/Angek-Dev/hard-ladybug-72
  * MIT License, Copyright (c) csozidev (Csőke Zalán), Angek-Dev (Angel Dev)
- *
- * Spinning vinyl adapted from:
- * From Uiverse.io by hoshikawamaki - https://uiverse.io/hoshikawamaki/pretty-panther-5
- * MIT License, Copyright (c) hoshikawamaki (Haruhi Yunona)
  */
 
 /* ---------- Base: medium panel, art beside the text ---------- */
@@ -119,7 +115,7 @@ body {
 :root[data-direction="backward"] {
     --slide: -1;
 }
-.cover {
+.art {
     view-transition-name: cover;
 }
 .info {
@@ -176,7 +172,8 @@ body {
     display: grid;
     place-items: center;
     overflow: hidden;
-    border-radius: 6px;
+    /* Spotify asks for 4px on small covers and 8px on large ones. */
+    border-radius: clamp(4px, 4px + (100vh - 150px) * 0.04, 8px);
     container-type: size;
     background: var(--vscode-editorWidget-background);
 }
@@ -190,29 +187,37 @@ body {
     object-fit: cover;
 }
 
-.art.vinyl {
-    border: 3px solid #a1a1aa;
-    border-radius: 50%;
-    color: #a1a1aa;
-    background: repeating-radial-gradient(circle, #111 0 2px, #262626 3px 4px);
-    animation: spin 3s linear infinite paused;
-}
-.art.vinyl span {
-    align-self: start;
-    font-size: 22cqh;
-}
-.art.vinyl::after {
-    content: "";
+/* ---------- Glow behind the art, shaped by visualizer.js ---------- */
+
+.glow {
     position: absolute;
-    box-sizing: border-box;
-    width: 24%;
-    height: 24%;
-    border: 3px solid #a1a1aa;
-    border-radius: 50%;
-    background: #fff;
+    inset: 0;
+    z-index: -1;
+    container-type: size;
+    opacity: 0.3;
+    transition: opacity 0.6s ease;
 }
-.playing .art.vinyl {
-    animation-play-state: running;
+.playing .glow {
+    opacity: 0.85;
+}
+.no-glow .glow {
+    display: none;
+}
+.blur {
+    position: absolute;
+    inset: -40px;
+    filter: blur(min(8cqw, 9px));
+}
+.ring {
+    height: 100%;
+    background: conic-gradient(
+        from var(--turn, 0deg),
+        var(--accent),
+        oklch(from var(--accent) l c calc(h + 35)),
+        oklch(from var(--accent) calc(l + 0.1) c calc(h - 15)),
+        oklch(from var(--accent) l c calc(h - 35)),
+        var(--accent)
+    );
 }
 
 /* ---------- Sliders ---------- */
@@ -392,39 +397,6 @@ svg {
     transform: scaleY(0.1);
     transform-origin: bottom;
 }
-.playing .visualizer i {
-    animation: bounce 1s ease-in-out infinite;
-}
-.visualizer i:nth-child(1) {
-    animation-delay: 0.2s;
-}
-.visualizer i:nth-child(2) {
-    animation-delay: 0.5s;
-}
-.visualizer i:nth-child(3) {
-    animation-delay: 0.6s;
-}
-.visualizer i:nth-child(5) {
-    animation-delay: 0.4s;
-}
-
-@keyframes bounce {
-    0%,
-    100% {
-        transform: scaleY(0.1);
-    }
-    33% {
-        transform: scaleY(0.6);
-    }
-    66% {
-        transform: scaleY(0.9);
-    }
-}
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
 
 /* ---------- Tall panel: big centred art, text underneath ---------- */
 
@@ -503,13 +475,6 @@ body:not([data-screen="player"]) > :not(.notice) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .art.vinyl,
-    .playing .visualizer i {
-        animation: none;
-    }
-    .playing .visualizer i {
-        transform: scaleY(0.6);
-    }
     * {
         transition: none !important;
     }

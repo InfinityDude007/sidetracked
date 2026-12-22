@@ -52,6 +52,7 @@ function render() {
 
     currentSong = ""; // so the next song appears without sliding
     document.body.classList.remove("playing");
+    visualizer.setPlaying(false);
     const connect =
         auth === "setup"
             ? "Set Up Spotify"
@@ -128,12 +129,14 @@ function renderState(state) {
     );
 
     document.body.classList.toggle("playing", state.isPlaying);
+    visualizer.setPlaying(state.isPlaying);
     $("toggle").setAttribute("aria-label", state.isPlaying ? "Pause" : "Play");
 }
 
 async function changeSong(song, state) {
     const isFirst = currentSong === "";
     currentSong = song;
+    visualizer.setSong(`${state.title} ${state.artist}`);
 
     const update = () => {
         setLine($("title"), state.title);
@@ -233,6 +236,8 @@ function renderArt(url) {
 
 function renderSettings(newSettings) {
     settings = newSettings;
+    document.body.classList.toggle("no-glow", !settings.coverGlow);
+    visualizer.draw();
     applyAccent();
 }
 

@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { SpotifyAuth } from "./spotifyAuth";
-import { SpotifyPlayer } from "./spotifyPlayer";
+import { explainError, SpotifyPlayer } from "./spotifyPlayer";
 import { PlayerSettings, WebviewMessage } from "./types";
 
 export class PlayerViewProvider implements vscode.WebviewViewProvider {
@@ -34,7 +34,6 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
     sendSettings() {
         const config = vscode.workspace.getConfiguration("sidetracked");
         const settings: PlayerSettings = {
-            albumArtStyle: config.get("albumArtStyle", "square"),
             accentSource: config.get("accentSource", "theme"),
             accentColor: config.get("accentColor", "#1db954"),
         };
@@ -84,8 +83,29 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
             case "openSong":
                 this.openSong();
                 break;
-            default:
-                this.sendPlayback();
+            case "toggle":
+                this.control(this.player.toggle());
+                break;
+            case "next":
+                this.control(this.player.next());
+                break;
+            case "previous":
+                this.control(this.player.previous());
+                break;
+            case "seek":
+                this.control(this.player.seek(msg.positionMs));
+                break;
+            case "volume":
+                this.control(this.player.setVolume(msg.volumePercent));
+                break;
+        }
+    }
+
+    private async control(command: Promise<void>) {
+        try {
+            await command;
+        } catch (error) {
+            vscode.window.showWarningMessage(explainError(error));
         }
     }
 

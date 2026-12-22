@@ -371,6 +371,15 @@ svg {
     opacity: 1;
 }
 
+#mute:disabled {
+    color: inherit;
+    opacity: 0.4;
+    cursor: default;
+}
+.volume #volume:disabled {
+    display: none;
+}
+
 .visualizer {
     justify-self: end;
     display: flex;

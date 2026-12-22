@@ -9,6 +9,7 @@ let auth = "";
 let playback; // undefined until Spotify answers for the first time
 let clock = { positionMs: 0, updatedAt: 0 }; // where the song was, and when
 let direction = "forward"; // which way the next song slides
+let skippedAt = 0;
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -110,6 +111,10 @@ function renderState(state) {
     renderPosition();
     $("duration").textContent = formatTime(state.durationMs);
 
+    $("volume").disabled = $("mute").disabled = !state.canSetVolume;
+    $("mute").title = state.canSetVolume
+        ? ""
+        : "This device's volume can't be changed from here";
     if (state.volumePercent > 0) {
         lastVolume = state.volumePercent;
     }
@@ -146,8 +151,11 @@ async function changeSong(song, state) {
     if (song !== currentSong) {
         return; // skipped again while the cover was loading
     }
-    document.documentElement.dataset.direction = direction;
-    direction = "forward"; // songs that end on their own go forward
+    // Songs that end on their own go forward.
+    const wasSkipped = Date.now() - skippedAt < 5000;
+    document.documentElement.dataset.direction = wasSkipped
+        ? direction
+        : "forward";
     document.startViewTransition(update);
 }
 
@@ -225,10 +233,6 @@ function renderArt(url) {
 
 function renderSettings(newSettings) {
     settings = newSettings;
-    $("art-frame").classList.toggle(
-        "vinyl",
-        settings.albumArtStyle === "vinyl",
-    );
     applyAccent();
 }
 
@@ -314,6 +318,7 @@ for (const id of ["previous", "toggle", "next"]) {
     $(id).addEventListener("click", () => {
         if (id !== "toggle") {
             direction = id === "previous" ? "backward" : "forward";
+            skippedAt = Date.now();
             nudge($(id), id === "previous" ? -4 : 4);
         }
         vscode.postMessage({ type: id });
@@ -339,7 +344,9 @@ $("seek").addEventListener("input", () => {
     $("position").textContent = formatTime(Number($("seek").value));
 });
 $("seek").addEventListener("change", () => {
-    vscode.postMessage({ type: "seek", positionMs: Number($("seek").value) });
+    const positionMs = Number($("seek").value);
+    clock = { positionMs, updatedAt: Date.now() };
+    vscode.postMessage({ type: "seek", positionMs });
 });
 
 $("volume").addEventListener("input", () => {

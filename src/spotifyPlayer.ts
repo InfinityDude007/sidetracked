@@ -5,9 +5,12 @@ import { Playback, PlayerState } from "./types";
 
 const API_URL = "https://api.spotify.com/v1";
 
-const FOCUSED_MS = 5_000;
-const UNFOCUSED_MS = 20_000;
+const FOCUSED_MS = 3_000;
+const UNFOCUSED_MS = 5_000;
+const PAUSED_MS = 10_000;
 const MIN_GAP_MS = 2_000;
+const AFTER_COMMAND_MS = 400;
+const SETTLE_MS = 3_000;
 const MAX_RETRY_MS = 60_000;
 
 interface SpotifyItem {
@@ -28,7 +31,7 @@ interface SpotifyPlayback {
     progress_ms: number | null;
     item: SpotifyItem | null;
     context: { type: string; uri: string } | null;
-    device: { volume_percent: number | null };
+    device: { volume_percent: number | null; supports_volume?: boolean };
 }
 
 class ApiError extends Error {
@@ -36,12 +39,42 @@ class ApiError extends Error {
         readonly status: number,
         message: string,
         readonly retryAfterMs: number,
+        readonly reason = "",
     ) {
         super(message);
     }
 }
 
-/** Keeps asking Spotify what's playing, for as long as it's started. */
+function getPosition(state: PlayerState): number {
+    const passed = state.isPlaying ? Date.now() - state.updatedAt : 0;
+    return Math.min(state.positionMs + passed, state.durationMs);
+}
+
+function isRestriction(error: ApiError): boolean {
+    return error.status === 403 && error.reason !== "PREMIUM_REQUIRED";
+}
+
+export function explainError(error: unknown): string {
+    if (!(error instanceof ApiError)) {
+        return "Sidetracked can't reach Spotify right now.";
+    }
+    if (error.status === 404) {
+        return "Spotify isn't active on any device. Start a song in Spotify first.";
+    }
+    if (error.status === 429) {
+        return "Spotify is getting too many requests. Try again in a moment.";
+    }
+    if (error.reason === "PREMIUM_REQUIRED") {
+        return "Spotify only allows this with a Premium account.";
+    }
+    return isRestriction(error)
+        ? "Spotify doesn't allow that right now."
+        : `Spotify couldn't do that: ${error.message}`;
+}
+
+type Check = (state: PlayerState) => boolean;
+
+/** Keeps asking Spotify what's playing while it's started, and controls it. */
 export class SpotifyPlayer implements vscode.Disposable {
     private readonly updates = new vscode.EventEmitter<Playback>();
     readonly onDidUpdate = this.updates.event;
@@ -53,6 +86,11 @@ export class SpotifyPlayer implements vscode.Disposable {
     private lastCheck = 0;
     private blockedUntil = 0;
     private failures = 0;
+
+    private commands: Promise<unknown> = Promise.resolve();
+    private pendingCommands = 0;
+    private readonly expected = new Map<string, Check>(); // what our commands should lead to
+    private settledAt = 0; // when to stop waiting for that
 
     private readonly playlistNames = new Map<string, string>();
     private playlistsBlockedUntil = 0;
@@ -82,11 +120,157 @@ export class SpotifyPlayer implements vscode.Disposable {
         }
     }
 
+    async toggle() {
+        const state = this.latest?.state;
+        if (!state) {
+            return;
+        }
+        const isPlaying = !state.isPlaying;
+        await this.command(
+            "PUT",
+            isPlaying ? "play" : "pause",
+            (now) => now.isPlaying === isPlaying,
+            { isPlaying },
+        );
+    }
+
+    async next() {
+        await this.skip("next");
+    }
+
+    async previous() {
+        try {
+            await this.skip("previous");
+        } catch (error) {
+            // There's no previous song, so start this one again.
+            if (error instanceof ApiError && isRestriction(error)) {
+                await this.seek(0);
+            } else {
+                throw error;
+            }
+        }
+    }
+
+    async seek(positionMs: number) {
+        const position = Math.max(0, Math.round(positionMs));
+        await this.command(
+            "PUT",
+            `seek?position_ms=${position}`,
+            (now) => Math.abs(getPosition(now) - position) < SETTLE_MS * 2,
+            { positionMs: position },
+        );
+    }
+
+    async setVolume(percent: number) {
+        const volumePercent = Math.min(100, Math.max(0, Math.round(percent)));
+        await this.command(
+            "PUT",
+            `volume?volume_percent=${volumePercent}`,
+            (now) => Math.abs(now.volumePercent - volumePercent) <= 2,
+            { volumePercent },
+        );
+    }
+
+    private async skip(direction: "next" | "previous") {
+        const old = this.latest?.state;
+        if (!old) {
+            return;
+        }
+        const oldPosition = getPosition(old);
+        await this.command(
+            "POST",
+            direction,
+            (now) =>
+                now.title !== old.title ||
+                now.url !== old.url ||
+                getPosition(now) < oldPosition - 1500, // the same song, started again
+        );
+    }
+
+    private async command(
+        method: "PUT" | "POST",
+        path: string,
+        isDone: Check,
+        change?: Partial<PlayerState>,
+    ) {
+        const before = this.latest;
+        if (!before?.state) {
+            return;
+        }
+        this.pendingCommands += 1;
+        this.round += 1; // an answer from before the command is out of date
+        clearTimeout(this.timer);
+        if (change) {
+            this.show({
+                state: {
+                    ...before.state,
+                    positionMs: getPosition(before.state),
+                    updatedAt: Date.now(),
+                    ...change,
+                },
+            });
+        }
+
+        const turn = this.commands.then(() => {
+            if (Date.now() < this.blockedUntil) {
+                throw new ApiError(429, "Too many requests", 0);
+            }
+            return this.send(method, `/me/player/${path}`);
+        });
+        this.commands = turn.catch(() => {}); // the next command still gets a turn
+        try {
+            await turn;
+            const [name] = path.split("?");
+            if (name === "next" || name === "previous") {
+                this.expected.clear(); // a new song changes the rest too
+            }
+            this.expected.set(name === "pause" ? "play" : name, isDone);
+            this.settledAt = Date.now() + SETTLE_MS;
+        } catch (error) {
+            this.log.warn(`Command: ${(error as Error).message}`);
+            if (error instanceof ApiError && error.status === 429) {
+                this.blockedUntil = Math.max(
+                    this.blockedUntil,
+                    Date.now() + error.retryAfterMs,
+                );
+            }
+            if (change && this.latest?.state && this.pendingCommands === 1) {
+                this.show(before);
+            }
+            throw error;
+        } finally {
+            this.pendingCommands -= 1;
+            if (this.running && this.pendingCommands === 0) {
+                this.schedule(AFTER_COMMAND_MS, AFTER_COMMAND_MS);
+            }
+        }
+    }
+
+    /** Spotify can take a moment to report the change we just made. */
+    private isOutOfDate(playback: Playback | undefined): boolean {
+        const state = playback?.state;
+        if (
+            Date.now() < this.settledAt &&
+            state &&
+            ![...this.expected.values()].every((isDone) => isDone(state))
+        ) {
+            return true;
+        }
+        this.expected.clear();
+        return false;
+    }
+
+    private show(playback: Playback) {
+        this.latest = playback;
+        this.updates.fire(playback);
+    }
+
     /** Forgets everything about the account that was connected. */
     reset() {
         this.stop();
         this.latest = undefined;
         this.failures = 0;
+        this.expected.clear();
         this.playlistNames.clear();
     }
 
@@ -95,17 +279,17 @@ export class SpotifyPlayer implements vscode.Disposable {
         this.updates.dispose();
     }
 
-    private schedule(delay: number) {
-        const earliest = Math.max(
-            this.blockedUntil,
-            this.lastCheck + MIN_GAP_MS,
-        );
+    private schedule(delay: number, minGap = MIN_GAP_MS) {
+        const earliest = Math.max(this.blockedUntil, this.lastCheck + minGap);
         const wait = Math.max(delay, earliest - Date.now());
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.check(), wait);
     }
 
     private async check() {
+        if (this.pendingCommands > 0) {
+            return; // the command checks again when it's done
+        }
         this.round += 1;
         const round = this.round;
         this.lastCheck = Date.now();
@@ -123,9 +307,12 @@ export class SpotifyPlayer implements vscode.Disposable {
             return; // stopped, or a newer check has started
         }
 
+        if (this.isOutOfDate(playback)) {
+            this.schedule(AFTER_COMMAND_MS, AFTER_COMMAND_MS);
+            return;
+        }
         if (playback) {
-            this.latest = playback;
-            this.updates.fire(playback);
+            this.show(playback);
         }
         this.schedule(this.getDelay());
     }
@@ -134,14 +321,13 @@ export class SpotifyPlayer implements vscode.Disposable {
         if (this.failures > 0) {
             return Math.min(FOCUSED_MS * 2 ** this.failures, MAX_RETRY_MS);
         }
-        const delay = vscode.window.state.focused ? FOCUSED_MS : UNFOCUSED_MS;
         const state = this.latest?.state;
         if (!state?.isPlaying) {
-            return delay;
+            return PAUSED_MS;
         }
+        const delay = vscode.window.state.focused ? FOCUSED_MS : UNFOCUSED_MS;
         // Check right after the song ends, so the next one shows up quickly.
-        const position = state.positionMs + Date.now() - state.updatedAt;
-        const untilNextSong = state.durationMs - position + 700;
+        const untilNextSong = state.durationMs - getPosition(state) + 700;
         return Math.min(delay, Math.max(untilNextSong, MIN_GAP_MS));
     }
 
@@ -197,6 +383,9 @@ export class SpotifyPlayer implements vscode.Disposable {
             positionMs: playback.progress_ms ?? 0,
             durationMs: item.duration_ms,
             volumePercent: device.volume_percent ?? 0,
+            canSetVolume:
+                device.supports_volume !== false &&
+                device.volume_percent !== null,
             updatedAt,
         };
         return { state };
@@ -244,36 +433,42 @@ export class SpotifyPlayer implements vscode.Disposable {
 
     /** Returns undefined when Spotify has nothing to say (204). */
     private async get<T>(path: string): Promise<T | undefined> {
+        const response = await this.send("GET", path);
+        return response.status === 204
+            ? undefined
+            : ((await response.json()) as T);
+    }
+
+    private async send(method: string, path: string): Promise<Response> {
         let token = await this.auth.getAccessToken();
-        let response = await this.request(path, token);
+        let response = await this.request(method, path, token);
         if (response.status === 401) {
             // The token stopped working early. Get a new one and try once more.
             token = await this.auth.getAccessToken(token);
-            response = await this.request(path, token);
-        }
-        if (response.status === 204) {
-            return undefined;
+            response = await this.request(method, path, token);
         }
         if (response.ok) {
-            return (await response.json()) as T;
+            return response;
         }
 
         const body = (await response.json().catch(() => ({}))) as {
-            error?: { message?: string };
+            error?: { message?: string; reason?: string };
         };
         const retryAfter = Number(response.headers.get("Retry-After")) || 5;
         throw new ApiError(
             response.status,
             body.error?.message ?? `error ${response.status}`,
             response.status === 429 ? retryAfter * 1000 : 0,
+            body.error?.reason,
         );
     }
 
-    private request(path: string, token: string | undefined) {
+    private request(method: string, path: string, token: string | undefined) {
         if (!token) {
             throw new Error("Not connected to Spotify.");
         }
         return fetchWithTimeout(API_URL + path, {
+            method,
             headers: { Authorization: `Bearer ${token}` },
         });
     }

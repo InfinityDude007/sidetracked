@@ -9,6 +9,7 @@ export interface PlayerState {
     positionMs: number;
     durationMs: number;
     volumePercent: number;
+    canSetVolume: boolean;
     updatedAt: number;
 }
 
@@ -19,7 +20,6 @@ export interface Playback {
 }
 
 export interface PlayerSettings {
-    albumArtStyle: "square" | "vinyl";
     accentSource: "theme" | "custom" | "albumArt";
     accentColor: string;
 }

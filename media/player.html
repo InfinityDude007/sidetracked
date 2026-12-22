@@ -9,17 +9,19 @@
         <link rel="stylesheet" href="{{cssUri}}" />
     </head>
     <body>
-        <div id="playlist" class="playlist muted"></div>
+        <div id="playlist" class="playlist muted" hidden><span></span></div>
 
         <div class="track">
-            <div id="art-frame" class="art">
-                <span>♪</span>
-                <img id="art" alt="" crossorigin="anonymous" hidden />
+            <div class="cover">
+                <div id="art-frame" class="art">
+                    <span>♪</span>
+                    <img id="art" alt="" crossorigin="anonymous" hidden />
+                </div>
             </div>
             <div class="info">
-                <div id="title" class="title">Nothing playing</div>
-                <div id="artist" class="artist muted"></div>
-                <div id="album" class="album muted"></div>
+                <div id="title" class="title"><span>Nothing playing</span></div>
+                <div id="artist" class="artist muted"><span></span></div>
+                <div id="album" class="album muted"><span></span></div>
             </div>
         </div>
 
@@ -45,10 +47,21 @@
                         <path
                             d="M11.26 3.69A1.2 1.2 0 0 1 12 4.8v14.4a1.2 1.2 0 0 1-2.05.85L5.5 15.6H2.4a1.2 1.2 0 0 1-1.2-1.2V9.6a1.2 1.2 0 0 1 1.2-1.2h3.1l4.45-4.45a1.2 1.2 0 0 1 1.31-.26Z"
                         />
-                        <path
-                            class="wave"
-                            d="M14.2 6.9a1.2 1.2 0 0 1 1.7 0 7.2 7.2 0 0 1 0 10.2 1.2 1.2 0 1 1-1.7-1.7 4.8 4.8 0 0 0 0-6.8 1.2 1.2 0 0 1 0-1.7Z"
-                        />
+                        <g class="lines">
+                            <path
+                                class="wave"
+                                d="M14.4 9.1a4.1 4.1 0 0 1 0 5.8"
+                            />
+                            <path
+                                class="wave"
+                                d="M16.91 6.59a7.65 7.65 0 0 1 0 10.82"
+                            />
+                            <path
+                                class="wave"
+                                d="M19.42 4.08a11.2 11.2 0 0 1 0 15.84"
+                            />
+                            <path class="cross" d="M15.5 9l6 6M21.5 9l-6 6" />
+                        </g>
                     </svg>
                 </button>
                 <input
@@ -67,11 +80,9 @@
                 </svg>
             </button>
             <button id="toggle" class="main" aria-label="Play">
-                <svg class="play" viewBox="0 0 16 16">
-                    <path d="M5 3l8 5-8 5z" />
-                </svg>
-                <svg class="pause" viewBox="0 0 16 16">
-                    <path d="M4 3h3v10H4zM9 3h3v10H9z" />
+                <svg viewBox="0 0 16 16">
+                    <path class="left" d="M5 3L9.2 5.625L9.2 10.375L5 13Z" />
+                    <path class="right" d="M9 5.5L13 8L13 8L9 10.5Z" />
                 </svg>
             </button>
             <button id="next" aria-label="Next">

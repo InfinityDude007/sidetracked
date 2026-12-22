@@ -4,6 +4,10 @@ const $ = (id) => document.getElementById(id);
 let lastVolume = 50; // what unmuting goes back to
 let settings = {};
 let artColor = "";
+let currentSong = "";
+let direction = "forward"; // which way the next song slides
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 function formatTime(ms) {
     const total = Math.floor(ms / 1000);
@@ -23,18 +27,25 @@ function setSlider(slider, value, max) {
     paintSlider(slider);
 }
 
+// 0 is muted, 1 to 3 is how many lines to show next to the speaker.
+function showVolumeLevel() {
+    $("mute").dataset.volume = Math.ceil($("volume").value / 34);
+}
+
 function setVolume(volumePercent) {
     vscode.postMessage({ type: "volume", volumePercent });
 }
 
 function renderState(state) {
-    $("playlist").textContent =
-        state.playlist && `Playing from ${state.playlist}`;
-    $("title").textContent = state.title;
-    $("artist").textContent = state.artist;
-    $("album").textContent = state.album;
+    $("playlist").hidden = !state.playlist;
+    setLine($("playlist"), `Playing from: ${state.playlist}`);
 
-    renderArt(state.artUrl);
+    const song = [state.title, state.artist, state.album, state.artUrl].join(
+        "\n",
+    );
+    if (song !== currentSong) {
+        changeSong(song, state);
+    }
 
     setSlider($("seek"), state.positionMs, state.durationMs);
     $("position").textContent = formatTime(state.positionMs);
@@ -44,14 +55,99 @@ function renderState(state) {
         lastVolume = state.volumePercent;
     }
     setSlider($("volume"), state.volumePercent, 100);
+    showVolumeLevel();
     $("mute").setAttribute(
         "aria-label",
         state.volumePercent ? "Mute" : "Unmute",
     );
 
-    document.body.classList.toggle("muted-volume", state.volumePercent === 0);
     document.body.classList.toggle("playing", state.isPlaying);
     $("toggle").setAttribute("aria-label", state.isPlaying ? "Pause" : "Play");
+}
+
+async function changeSong(song, state) {
+    const isFirst = currentSong === "";
+    currentSong = song;
+
+    const update = () => {
+        setLine($("title"), state.title);
+        setLine($("artist"), state.artist);
+        setLine($("album"), state.album);
+        renderArt(state.artUrl);
+        places = [...parts].map(getPlace);
+    };
+    if (isFirst || reducedMotion.matches) {
+        update();
+        return;
+    }
+
+    await preload(state.artUrl);
+    if (song !== currentSong) {
+        return; // skipped again while the cover was loading
+    }
+    document.documentElement.dataset.direction = direction;
+    direction = "forward"; // songs that end on their own go forward
+    document.startViewTransition(update);
+}
+
+// Waits for the cover so an empty square doesn't slide in
+function preload(url) {
+    if (!url) {
+        return;
+    }
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.src = url;
+    const loaded = image.decode().catch(() => {});
+    const timeout = new Promise((resolve) => setTimeout(resolve, 500));
+    return Promise.race([loaded, timeout]);
+}
+
+function setLine(line, value) {
+    const text = line.firstElementChild;
+    if (text.textContent !== value) {
+        text.textContent = value;
+        updateScroll(line);
+    }
+}
+
+// Scrolls a line of text only if it doesn't fit.
+function updateScroll(line) {
+    const text = line.firstElementChild;
+    text.getAnimations().forEach((animation) => animation.cancel());
+    line.classList.remove("scrolling");
+
+    const distance = text.getBoundingClientRect().width - line.clientWidth;
+    if (distance <= 1 || reducedMotion.matches) {
+        return;
+    }
+
+    line.classList.add("scrolling");
+    const start = "translateX(0)";
+    const end = `translateX(-${distance}px)`;
+
+    const pause = 2000;
+    const scroll = 500 + distance * 40;
+    const rewind = 1000 + distance * 4;
+    const duration = pause + scroll + pause + rewind;
+    text.animate(
+        [
+            { transform: start },
+            {
+                transform: start,
+                offset: pause / duration,
+                easing: "cubic-bezier(0.3, 0.1, 0.7, 0.9)",
+            },
+            { transform: end, offset: (pause + scroll) / duration },
+            {
+                transform: end,
+                offset: (pause + scroll + pause) / duration,
+                easing: "cubic-bezier(0.65, 0, 0.35, 1)",
+            },
+            { transform: start },
+        ],
+        { duration, iterations: Infinity },
+    );
 }
 
 function renderArt(url) {
@@ -138,8 +234,42 @@ function pickColor(image) {
     return `hsl(${hue} ${sat}% ${isLight ? 40 : 60}%)`;
 }
 
+// Flicks a button's icon in the direction it skips.
+function nudge(button, distance) {
+    if (reducedMotion.matches) {
+        return;
+    }
+    button.firstElementChild.animate(
+        [
+            { translate: "0px", easing: "ease-out" },
+            { translate: `${distance}px`, offset: 0.35, easing: "ease-in-out" },
+            { translate: "0px" },
+        ],
+        { duration: 350 },
+    );
+}
+
 for (const id of ["previous", "toggle", "next"]) {
-    $(id).addEventListener("click", () => vscode.postMessage({ type: id }));
+    $(id).addEventListener("click", () => {
+        if (id !== "toggle") {
+            direction = id === "previous" ? "backward" : "forward";
+            nudge($(id), id === "previous" ? -4 : 4);
+        }
+        vscode.postMessage({ type: id });
+    });
+}
+
+for (const slider of [$("seek"), $("volume")]) {
+    let inputs = 0;
+    slider.addEventListener("pointerdown", () => (inputs = 0));
+    slider.addEventListener("input", () => {
+        inputs += 1;
+        slider.classList.toggle("dragging", inputs > 1);
+    });
+    slider.addEventListener("change", () => {
+        inputs = 0;
+        slider.classList.remove("dragging");
+    });
 }
 
 // "input" fires while dragging, "change" fires once on release.
@@ -151,7 +281,10 @@ $("seek").addEventListener("change", () => {
     vscode.postMessage({ type: "seek", positionMs: Number($("seek").value) });
 });
 
-$("volume").addEventListener("input", () => paintSlider($("volume")));
+$("volume").addEventListener("input", () => {
+    paintSlider($("volume"));
+    showVolumeLevel();
+});
 $("volume").addEventListener("change", () =>
     setVolume(Number($("volume").value)),
 );
@@ -163,6 +296,65 @@ $("art").addEventListener("load", () => {
     artColor = pickColor($("art"));
     applyAccent();
 });
+
+const lineObserver = new ResizeObserver((entries) => {
+    entries.forEach((entry) => updateScroll(entry.target));
+});
+for (const id of ["playlist", "title", "artist", "album"]) {
+    lineObserver.observe($(id));
+}
+
+const stacked = matchMedia("(min-height: 300px)");
+const parts = document.querySelectorAll(
+    ".playlist, .cover, .info > div, .timeline, .controls",
+);
+let wasStacked = stacked.matches;
+let places = [...parts].map(getPlace);
+
+function getPlace(part) {
+    const place = { x: part.offsetLeft, y: part.offsetTop, size: 0 };
+    if (part.matches(".cover")) {
+        place.size = part.offsetWidth;
+        place.x += place.size / 2;
+        place.y += place.size / 2;
+    } else if (part.matches(".playlist, .info > div")) {
+        const text = document.createRange();
+        text.selectNodeContents(part);
+        const box = part.getBoundingClientRect();
+        place.x += Math.max(0, text.getBoundingClientRect().left - box.left);
+    }
+    return place;
+}
+
+function glide(part, from, to) {
+    const [x = 0, y = 0] = getComputedStyle(part)
+        .translate.split(" ")
+        .map((value) => parseFloat(value) || 0);
+    const scale = parseFloat(getComputedStyle(part).scale) || 1;
+    part.getAnimations()
+        .filter((animation) => animation.id === "glide")
+        .forEach((animation) => animation.cancel());
+
+    const startX = from.x + x - to.x;
+    const startY = from.y + y - to.y;
+    const startScale = to.size ? (from.size * scale) / to.size : 1;
+    part.animate(
+        [
+            { translate: `${startX}px ${startY}px`, scale: startScale },
+            { translate: "0px 0px", scale: 1 },
+        ],
+        { id: "glide", duration: 250, easing: "ease-out" },
+    );
+}
+
+new ResizeObserver(() => {
+    const newPlaces = [...parts].map(getPlace);
+    if (stacked.matches !== wasStacked && !reducedMotion.matches) {
+        parts.forEach((part, i) => glide(part, places[i], newPlaces[i]));
+    }
+    wasStacked = stacked.matches;
+    places = newPlaces;
+}).observe(document.body);
 
 window.addEventListener("message", (event) => {
     if (event.data.type === "state") {

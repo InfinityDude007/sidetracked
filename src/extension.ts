@@ -9,6 +9,12 @@ export function activate(context: vscode.ExtensionContext) {
             "sidetracked.player",
             provider,
         ),
+        vscode.commands.registerCommand("sidetracked.openSettings", () =>
+            vscode.commands.executeCommand(
+                "workbench.action.openSettings",
+                `@ext:${context.extension.id}`,
+            ),
+        ),
         vscode.workspace.onDidChangeConfiguration((event) => {
             if (event.affectsConfiguration("sidetracked")) {
                 provider.sendSettings();

@@ -356,11 +356,21 @@ new ResizeObserver(() => {
     places = newPlaces;
 }).observe(document.body);
 
+$("connect").addEventListener("click", () => {
+    vscode.postMessage({ type: "connect" });
+});
+
 window.addEventListener("message", (event) => {
     if (event.data.type === "state") {
         renderState(event.data.state);
     } else if (event.data.type === "settings") {
         renderSettings(event.data.settings);
+    } else if (event.data.type === "auth") {
+        document.body.dataset.auth = event.data.status;
+        $("connect").textContent =
+            event.data.status === "setup"
+                ? "Set Up Spotify"
+                : "Connect Spotify";
     }
 });
 

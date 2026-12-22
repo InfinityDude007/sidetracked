@@ -16,8 +16,12 @@ export interface PlayerSettings {
     accentColor: string;
 }
 
+/** "setup" means there's no Client ID yet. */
+export type AuthStatus = "setup" | "signedOut" | "connected";
+
 export type WebviewMessage =
     | { type: "ready" }
+    | { type: "connect" }
     | { type: "toggle" }
     | { type: "next" }
     | { type: "previous" }

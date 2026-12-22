@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { SpotifyAuth } from "./spotifyAuth";
 import { PlayerSettings, PlayerState, WebviewMessage } from "./types";
 
 const FAKE_SONGS: PlayerState[] = [
@@ -31,7 +32,10 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
     private index = 0;
     private state: PlayerState = { ...FAKE_SONGS[0] };
 
-    constructor(private readonly extensionUri: vscode.Uri) {}
+    constructor(
+        private readonly extensionUri: vscode.Uri,
+        private readonly auth: SpotifyAuth,
+    ) {}
 
     async resolveWebviewView(view: vscode.WebviewView) {
         this.view = view;
@@ -57,6 +61,17 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         this.view?.webview.postMessage({ type: "settings", settings });
     }
 
+    async sendAuth() {
+        const status = await this.auth.getStatus();
+        this.view?.webview.postMessage({ type: "auth", status });
+        // Lets package.json show Connect or Disconnect in the panel's menu.
+        vscode.commands.executeCommand(
+            "setContext",
+            "sidetracked.connected",
+            status === "connected",
+        );
+    }
+
     private sendState() {
         this.view?.webview.postMessage({ type: "state", state: this.state });
     }
@@ -65,7 +80,11 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         switch (msg.type) {
             case "ready":
                 this.sendSettings();
+                this.sendAuth();
                 break;
+            case "connect":
+                this.auth.connect();
+                return;
             case "toggle":
                 this.state.isPlaying = !this.state.isPlaying;
                 break;

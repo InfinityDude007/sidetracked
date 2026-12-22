@@ -9,6 +9,9 @@
     "categories": [
         "Other"
     ],
+    "extensionKind": [
+        "ui"
+    ],
     "activationEvents": [],
     "main": "./out/extension.js",
     "contributes": {
@@ -28,6 +31,16 @@
                 "title": "Open Settings",
                 "category": "Sidetracked",
                 "icon": "$(gear)"
+            },
+            {
+                "command": "sidetracked.connect",
+                "title": "Connect to Spotify",
+                "category": "Sidetracked"
+            },
+            {
+                "command": "sidetracked.disconnect",
+                "title": "Disconnect from Spotify",
+                "category": "Sidetracked"
             }
         ],
         "menus": {
@@ -36,12 +49,28 @@
                     "command": "sidetracked.openSettings",
                     "when": "view == sidetracked.player",
                     "group": "navigation"
+                },
+                {
+                    "command": "sidetracked.connect",
+                    "when": "view == sidetracked.player && !sidetracked.connected",
+                    "group": "1_account"
+                },
+                {
+                    "command": "sidetracked.disconnect",
+                    "when": "view == sidetracked.player && sidetracked.connected",
+                    "group": "1_account"
                 }
             ]
         },
         "configuration": {
             "title": "Sidetracked",
             "properties": {
+                "sidetracked.clientId": {
+                    "type": "string",
+                    "default": "",
+                    "scope": "application",
+                    "description": "The Client ID of your own Spotify app. Run 'Sidetracked: Connect to Spotify' for the steps."
+                },
                 "sidetracked.albumArtStyle": {
                     "type": "string",
                     "enum": [

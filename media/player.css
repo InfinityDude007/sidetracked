@@ -450,6 +450,39 @@ svg {
         display: none;
     }
 }
+/* ---------- Not connected yet ---------- */
+
+body:not([data-auth="connected"]) > :not(.welcome) {
+    visibility: hidden;
+}
+.welcome {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    text-align: center;
+}
+[data-auth="setup"] .welcome,
+[data-auth="signedOut"] .welcome {
+    display: flex;
+}
+#connect {
+    width: auto;
+    height: auto;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font: inherit;
+    color: var(--vscode-button-foreground);
+    background: var(--vscode-button-background);
+}
+#connect:hover {
+    background: var(--vscode-button-hoverBackground);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .art.vinyl,
     .playing .visualizer i {

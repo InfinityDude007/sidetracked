@@ -4,6 +4,7 @@ src/**
 out/test/**
 images/icon.svg
 images/screenshot.png
+images/readme-logo.png
 .gitignore
 package-lock.json
 **/tsconfig.json

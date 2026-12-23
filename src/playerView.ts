@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { SoundListener } from "./soundListener";
 import { SpotifyAuth } from "./spotifyAuth";
 import { explainError, SpotifyPlayer } from "./spotifyPlayer";
 import { PlayerSettings, WebviewMessage } from "./types";
@@ -10,6 +11,7 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         private readonly extensionUri: vscode.Uri,
         private readonly auth: SpotifyAuth,
         private readonly player: SpotifyPlayer,
+        private readonly listener: SoundListener,
     ) {}
 
     async resolveWebviewView(view: vscode.WebviewView) {
@@ -27,6 +29,7 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         view.onDidDispose(() => {
             this.view = undefined;
             this.player.stop();
+            this.updateListener();
         });
         view.webview.html = await this.getHtml(view.webview, mediaRoot);
     }
@@ -42,6 +45,7 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
             accentColor: config.get("accentColor", "#1db954"),
         };
         this.view?.webview.postMessage({ type: "settings", settings });
+        this.updateListener();
     }
 
     async sendAuth() {
@@ -62,6 +66,7 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         } else {
             this.player.stop();
         }
+        this.updateListener();
     }
 
     sendPlayback() {
@@ -69,6 +74,22 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
             type: "playback",
             playback: this.player.latest,
         });
+        this.updateListener();
+    }
+
+    sendLevels(levels: number[]) {
+        this.view?.webview.postMessage({ type: "levels", levels });
+    }
+
+    // Only listens while music is playing and someone can see it move. The
+    // setting isn't in package.json, because it's an experiment.
+    private updateListener() {
+        const config = vscode.workspace.getConfiguration("sidetracked");
+        this.listener.setListening(
+            config.get("audioSync") === true &&
+                this.view?.visible === true &&
+                this.player.latest?.state?.isPlaying === true,
+        );
     }
 
     private handle(msg: WebviewMessage) {

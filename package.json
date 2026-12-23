@@ -134,6 +134,8 @@
         "watch": "tsc -watch -p ./",
         "pretest": "npm run compile && npm run lint",
         "lint": "eslint src",
+        "build:helper": "sh helper/build.sh",
+        "package:audio-sync": "sh helper/package.sh",
         "package": "npx @vscode/vsce package",
         "test": "vscode-test"
     },

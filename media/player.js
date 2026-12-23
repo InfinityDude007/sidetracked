@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 
 let lastVolume = 50; // what unmuting goes back to
 let settings = {};
-let artColor = "";
+let artColors = {};
 let currentSong = "";
 let auth = "";
 let playback; // undefined until Spotify answers for the first time
@@ -281,7 +281,7 @@ function renderArt(url) {
     art.hidden = !url;
     if (!url) {
         art.removeAttribute("src");
-        artColor = "";
+        artColors = {};
         applyAccent();
     } else if (art.src !== url) {
         art.src = url; // the "load" listener below picks the color
@@ -297,18 +297,27 @@ function renderSettings(newSettings) {
 }
 
 function applyAccent() {
-    const choices = { custom: settings.accentColor, albumArt: artColor };
-    const color = choices[settings.accentSource] ?? "";
+    const usesArt = settings.accentSource === "albumArt";
+    const color =
+        settings.accentSource === "custom"
+            ? settings.accentColor
+            : usesArt && artColors.main;
+    setColor("--accent", color);
+    setColor("--second", usesArt && artColors.second);
+}
 
-    if (CSS.supports("color", color)) {
-        document.body.style.setProperty("--accent", color);
+// Without a color, it goes back to the one in the CSS.
+function setColor(name, color) {
+    if (color && CSS.supports("color", color)) {
+        document.body.style.setProperty(name, color);
     } else {
-        document.body.style.removeProperty("--accent"); // back to the theme color
+        document.body.style.removeProperty(name);
     }
 }
 
-// Finds the most common hue in an image, or "" if it has no real color.
-function pickColor(image) {
+// Finds the main color in an image, or none if it's just dark. Mostly black and
+// white images give white, plus the color that stands out, if there is one.
+function pickColors(image) {
     const size = 32;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
@@ -322,13 +331,17 @@ function pickColor(image) {
         hue: 0,
         sat: 0,
     }));
+    let colorful = 0; // how many pixels have a real color
+    let light = 0; // how many are white or light gray
     for (let i = 0; i < data.length; i += 4) {
         const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
         const max = Math.max(r, g, b);
         const chroma = max - Math.min(r, g, b);
         if (chroma < 40) {
+            light += max > 130 ? 1 : 0;
             continue; // black, white or gray
         }
+        colorful += 1;
 
         let hue;
         if (max === r) {
@@ -345,17 +358,25 @@ function pickColor(image) {
         group.sat += (chroma / max) * chroma;
     }
 
+    const pixels = size * size;
     const best = groups.reduce((a, b) => (b.weight > a.weight ? b : a));
-    if (best.weight < size * size * 2) {
-        return "";
-    }
-
-    // Keep the hue, but use a lightness that shows up on the current theme.
     const isLight = document.body.matches(
         ".vscode-light, .vscode-high-contrast-light",
     );
-    const hue = Math.round(best.hue / best.weight);
-    const sat = Math.round(Math.min(best.sat / best.weight, 0.8) * 100);
+    const isGray = colorful < pixels * 0.12 && light > pixels * 0.06;
+    if (isGray && light > colorful * 1.5) {
+        return {
+            main: `hsl(0 0% ${isLight ? 35 : 88}%)`,
+            second: best.weight > pixels * 0.4 ? toColor(best, isLight) : "",
+        };
+    }
+    return { main: best.weight < pixels * 2 ? "" : toColor(best, isLight) };
+}
+
+// Keeps the hue, but uses a lightness that shows up on the current theme.
+function toColor(group, isLight) {
+    const hue = Math.round(group.hue / group.weight);
+    const sat = Math.round(Math.min(group.sat / group.weight, 0.8) * 100);
     return `hsl(${hue} ${sat}% ${isLight ? 40 : 60}%)`;
 }
 
@@ -457,7 +478,7 @@ $("art").addEventListener("error", () => {
     }
 });
 $("art").addEventListener("load", () => {
-    artColor = pickColor($("art"));
+    artColors = pickColors($("art"));
     applyAccent();
 });
 
@@ -556,6 +577,8 @@ window.addEventListener("message", (event) => {
     } else if (type === "playback") {
         playback = event.data.playback;
         render();
+    } else if (type === "levels") {
+        visualizer.hear(event.data.levels);
     } else if (type === "auth") {
         auth = event.data.status;
         if (auth !== "connected") {

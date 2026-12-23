@@ -1,5 +1,6 @@
 // Moves the bars and the glow ring to a made-up beat. Podcasts get the rhythm
-// of someone talking instead, with ripples around the cover.
+// of someone talking instead, with ripples around the cover. With audio sync
+// on, the real sound replaces the made-up beat.
 const visualizer = (() => {
     const bars = [...document.querySelectorAll(".visualizer i")];
     const cover = document.querySelector(".cover");
@@ -10,15 +11,21 @@ const visualizer = (() => {
     const FRAME_MS = 1000 / 30;
     const POINTS = 60; // corners in the ring's outline
     const RIPPLE_MS = 2200; // time between podcast ripples
+    const SILENCE_MS = 3000; // how long to wait before making up a beat again
 
     const levels = bars.map(() => 0); // how high each bar is, 0 to 1
     const targets = bars.map(() => 0); // where each bar is heading
+    const pushes = bars.map(() => 0); // how hard each bar pushes the ring out
+    const heard = bars.map(() => 0); // the latest real levels
+    const averages = bars.map(() => 0); // how loud each has been lately
     const swells = bars.map(() => 0); // how far each part of the ring is out
     const speeds = bars.map(() => 0); // how fast those parts are moving
 
     let isPlaying = false;
     let isRunning = false;
     let isPodcast = false;
+    let isHearing = false;
+    let heardAt = -Infinity; // when there was last any real sound
     let syllables = 0; // how many are left before the next pause
     let untilRipple = 0;
     let nextRipple = 0;
@@ -97,15 +104,52 @@ const visualizer = (() => {
         nextRipple = (nextRipple + 1) % ripples.length;
     }
 
+    function hear(newLevels) {
+        newLevels.forEach((level, i) => (heard[i] = level));
+        if (Math.max(...newLevels) > 0) {
+            heardAt = performance.now();
+        }
+    }
+
+    // Bass grows the whole ring. The other sounds each bend one side of it, and
+    // bend it further the bigger it is, so every hit gets its own shape.
+    function follow(ms) {
+        heard.forEach((level, i) => {
+            const time = level > levels[i] ? 25 : 110;
+            levels[i] = approach(levels[i], level, ms, time);
+            targets[i] = level;
+            averages[i] = approach(averages[i], level, ms, 700);
+        });
+        const hit = Math.max(levels[0] - averages[0], 0);
+        // Stays below the ring's limit, which leaves room to bend outwards.
+        const size = Math.min(levels[0] ** 2 * 0.4 + hit * 0.8, 0.75);
+
+        const others = levels.slice(1);
+        const middle = others.reduce((sum, level) => sum + level) / 4;
+        const bends = levels.map((level, i) => {
+            const change = level - averages[i]; // louder or quieter than before
+            const lead = level - middle; // louder or quieter than the others
+            return change * (0.9 + size) + lead * size;
+        });
+        // Bass has no side of its own, so its neighbors share that one.
+        bends[0] = (bends[1] + bends[4]) / 2;
+
+        const most = 0.3 + size * 0.35;
+        bends.forEach((bend, i) => {
+            pushes[i] = size + Math.min(Math.max(bend, -most), most);
+        });
+    }
+
     function move(ms) {
+        isHearing = isPlaying && performance.now() - heardAt < SILENCE_MS;
         if (isPlaying) {
-            untilBeat -= ms;
+            untilBeat = Math.max(untilBeat - ms, -ms);
             untilRipple -= ms;
             if (isPodcast && untilRipple <= 0) {
                 ripple();
                 untilRipple = RIPPLE_MS;
             }
-            if (untilBeat <= 0) {
+            if (untilBeat <= 0 && !isHearing) {
                 isPodcast ? talk() : beat();
             }
             untilEnergy -= ms;
@@ -116,9 +160,14 @@ const visualizer = (() => {
             energy = approach(energy, nextEnergy, ms, 1500);
             turn = (turn + ms * 0.012) % 360;
         }
+        if (isHearing) {
+            follow(ms);
+            return;
+        }
         levels.forEach((level, i) => {
             const isRising = targets[i] > level;
             levels[i] = approach(level, targets[i], ms, isRising ? 60 : 160);
+            pushes[i] = levels[i];
             const fade = isPodcast ? 260 : 420;
             targets[i] = approach(targets[i], 0, ms, isPlaying ? fade : 120);
         });
@@ -139,14 +188,17 @@ const visualizer = (() => {
         }
     }
 
-    // The ring hangs on springs, so it overshoots a bit and settles.
+    // The ring hangs on springs, so it overshoots a bit and settles. Real drums
+    // are short, so they need stiffer springs to show up in time.
     function spring(ms) {
+        const stiffness = isHearing ? 0.0006 : 0.0002;
+        const friction = isHearing ? 0.026 : 0.014;
         const steps = Math.ceil(ms / 17);
         const step = ms / steps;
         for (let n = 0; n < steps; n++) {
             swells.forEach((swell, i) => {
-                const pull = (levels[i] - swell) * 0.0002;
-                const drag = speeds[i] * 0.014;
+                const pull = (pushes[i] - swell) * stiffness;
+                const drag = speeds[i] * friction;
                 speeds[i] += (pull - drag) * step;
                 swells[i] += speeds[i] * step;
             });
@@ -261,5 +313,5 @@ const visualizer = (() => {
     }).observe(cover);
     reducedMotion.addEventListener("change", start);
 
-    return { setSong, setPlaying, draw };
+    return { setSong, setPlaying, hear, draw };
 })();

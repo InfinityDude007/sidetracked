@@ -13,3 +13,4 @@ package-lock.json
 **/*.ts
 **/.vscode-test.*
 **/*.vsix
+helper/**

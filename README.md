@@ -29,6 +29,15 @@ You need **Spotify Premium** and your own free Spotify app, which takes about tw
 4. Save, copy the app's **Client ID**, and paste it into VS Code. Sidetracked never needs the client secret.
 5. Approve the connection in your browser.
 
+## Move it
+
+Sidetracked starts in the Explorer, but you can put it almost anywhere:
+
+1. Press Ctrl+Shift+P (Cmd+Shift+P on a Mac) and run **View: Move View**.
+2. Choose **Sidetracked**, then **New Secondary Side Bar Entry** for the other side, or **New Panel Entry** for the bottom.
+
+You can also drag it there by its title. In the panel, make it short to get a mini player in one row. To have the panel at the top, run **View: Move Panel To Top**.
+
 ## Settings
 
 | Setting                           | What it does                                                                  |

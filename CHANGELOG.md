@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-23
+
+- The player fits in one row when the panel is wide and short, like at the bottom of the window
+
 ## 0.2.1 - 2026-12-23
 
 - With the accent set to `albumArt`, the glow only uses colors that are on the cover

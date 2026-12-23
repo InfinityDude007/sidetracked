@@ -11,6 +11,8 @@ let clock = { positionMs: 0, updatedAt: 0 }; // where the song was, and when
 let direction = "forward"; // which way the next song slides
 let skippedAt = 0;
 
+const JUMP_MS = 15_000; // what the skip buttons do in podcasts
+
 const songLinks = document.querySelectorAll("#art-frame, #title, .logo");
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -112,6 +114,10 @@ function renderState(state) {
         changeSong(song, state);
     }
 
+    document.body.classList.toggle("podcast", state.isPodcast);
+    $("previous").ariaLabel = state.isPodcast ? "Back 15 seconds" : "Previous";
+    $("next").ariaLabel = state.isPodcast ? "Forward 15 seconds" : "Next";
+
     renderPosition();
     $("duration").textContent = formatTime(state.durationMs);
 
@@ -139,7 +145,7 @@ function renderState(state) {
 async function changeSong(song, state) {
     const isFirst = currentSong === "";
     currentSong = song;
-    visualizer.setSong(`${state.title} ${state.artist}`);
+    visualizer.setSong(`${state.title} ${state.artist}`, state.isPodcast);
 
     const update = () => {
         setLine($("title"), state.title);
@@ -322,8 +328,36 @@ function nudge(button, distance) {
     );
 }
 
+function seekTo(positionMs) {
+    clock = { positionMs, updatedAt: Date.now() };
+    renderPosition();
+    vscode.postMessage({ type: "seek", positionMs });
+}
+
+function jump(button, distance) {
+    const state = playback.state;
+    const target = getPosition(state) + distance;
+    seekTo(Math.min(Math.max(target, 0), state.durationMs));
+    if (!reducedMotion.matches) {
+        button
+            .querySelector(".arrow")
+            .animate(
+                [
+                    { rotate: "0deg", easing: "ease-out" },
+                    { rotate: `${Math.sign(distance) * 50}deg`, offset: 0.35 },
+                    { rotate: "0deg" },
+                ],
+                { duration: 400, easing: "ease-in-out" },
+            );
+    }
+}
+
 for (const id of ["previous", "toggle", "next"]) {
     $(id).addEventListener("click", () => {
+        if (id !== "toggle" && playback?.state?.isPodcast) {
+            jump($(id), id === "previous" ? -JUMP_MS : JUMP_MS);
+            return;
+        }
         if (id !== "toggle") {
             direction = id === "previous" ? "backward" : "forward";
             skippedAt = Date.now();
@@ -352,9 +386,7 @@ $("seek").addEventListener("input", () => {
     $("position").textContent = formatTime(Number($("seek").value));
 });
 $("seek").addEventListener("change", () => {
-    const positionMs = Number($("seek").value);
-    clock = { positionMs, updatedAt: Date.now() };
-    vscode.postMessage({ type: "seek", positionMs });
+    seekTo(Number($("seek").value));
 });
 
 $("volume").addEventListener("input", () => {
@@ -382,18 +414,21 @@ for (const id of ["playlist", "title", "artist", "album"]) {
 
 const stacked = matchMedia("(min-height: 300px)");
 const parts = document.querySelectorAll(
-    ".playlist, .cover, .info > div, .timeline, .controls",
+    ".source, .cover, .info > div, .timeline, .controls",
 );
 let wasStacked = stacked.matches;
 let places = [...parts].map(getPlace);
 
 function getPlace(part) {
+    if (!part.offsetParent) {
+        return undefined; // hidden
+    }
     const place = { x: part.offsetLeft, y: part.offsetTop, size: 0 };
     if (part.matches(".cover")) {
         place.size = part.offsetWidth;
         place.x += place.size / 2;
         place.y += place.size / 2;
-    } else if (part.matches(".playlist, .info > div")) {
+    } else if (part.matches(".source, .info > div")) {
         const text = document.createRange();
         text.selectNodeContents(part);
         const box = part.getBoundingClientRect();
@@ -426,7 +461,11 @@ function glide(part, from, to) {
 new ResizeObserver(() => {
     const newPlaces = [...parts].map(getPlace);
     if (stacked.matches !== wasStacked && !reducedMotion.matches) {
-        parts.forEach((part, i) => glide(part, places[i], newPlaces[i]));
+        parts.forEach((part, i) => {
+            if (places[i] && newPlaces[i]) {
+                glide(part, places[i], newPlaces[i]);
+            }
+        });
     }
     wasStacked = stacked.matches;
     places = newPlaces;

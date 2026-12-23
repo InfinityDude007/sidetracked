@@ -5,6 +5,7 @@ export interface PlayerState {
     playlist: string;
     artUrl: string;
     url: string;
+    isPodcast: boolean;
     isPlaying: boolean;
     positionMs: number;
     durationMs: number;

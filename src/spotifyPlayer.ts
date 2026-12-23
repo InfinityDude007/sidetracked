@@ -379,6 +379,7 @@ export class SpotifyPlayer implements vscode.Disposable {
             playlist: await this.getPlaylistName(context),
             artUrl: images[0]?.url ?? "", // the biggest one comes first
             url: item.external_urls?.spotify ?? "", // empty for local files
+            isPodcast: item.type === "episode",
             isPlaying: playback.is_playing,
             positionMs: playback.progress_ms ?? 0,
             durationMs: item.duration_ms,

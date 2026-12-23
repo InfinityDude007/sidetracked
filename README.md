@@ -10,6 +10,7 @@ _The cover art and song in this picture are made up._
 
 - Album art, song, artist, album and playlist name
 - Play, pause, skip, seek and volume
+- Buttons to jump 15 seconds back or forward in podcasts
 - Works with whichever device Spotify is playing on, including your phone
 - Rearranges itself to fit the space you give it
 - Colors from your theme, the album art, or your own choice
@@ -31,11 +32,11 @@ You need **Spotify Premium** and your own free Spotify app, which takes about tw
 | Setting                    | What it does                                                                  |
 | -------------------------- | ----------------------------------------------------------------------------- |
 | `sidetracked.clientId`     | The Client ID of your Spotify app                                             |
-| `sidetracked.coverGlow`    | Shows a soft moving glow behind the album cover                               |
+| `sidetracked.coverGlow`    | Shows a moving glow behind the cover, or ripples for podcasts                 |
 | `sidetracked.accentSource` | Takes the accent color from your `theme`, the `albumArt`, or a `custom` color |
 | `sidetracked.accentColor`  | The color to use when the source is `custom`                                  |
 
-The glow and the small bars move to a made-up beat. They don't listen to your music.
+The glow, the ripples and the small bars move to a made-up beat. They don't listen to your music.
 
 ## Disconnecting
 

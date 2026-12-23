@@ -26,12 +26,18 @@
             </div>
         </div>
 
-        <div id="playlist" class="playlist muted" hidden><span></span></div>
+        <div class="source">
+            <div class="logo" role="link" aria-label="Spotify"></div>
+            <div id="playlist" class="playlist muted" hidden><span></span></div>
+        </div>
 
         <div class="track">
             <div class="cover">
                 <div class="glow" aria-hidden="true">
                     <div class="blur"><div class="ring"></div></div>
+                </div>
+                <div class="ripples" aria-hidden="true">
+                    <i></i><i></i><i></i><i></i>
                 </div>
                 <div id="art-frame" class="art" role="link">
                     <span>♪</span>
@@ -45,7 +51,7 @@
                 <div id="artist" class="artist muted"><span></span></div>
                 <div id="album" class="album muted"><span></span></div>
             </div>
-            <div class="logo small" role="link" aria-label="Spotify"></div>
+            <div class="logo" role="link" aria-label="Spotify"></div>
         </div>
 
         <div class="timeline">
@@ -59,7 +65,6 @@
             />
             <div class="times muted">
                 <span id="position">0:00</span>
-                <div class="logo" role="link" aria-label="Spotify"></div>
                 <span id="duration">0:00</span>
             </div>
         </div>
@@ -99,8 +104,15 @@
             </div>
 
             <button id="previous" aria-label="Previous">
-                <svg viewBox="0 0 16 16">
+                <svg class="skip" viewBox="0 0 16 16">
                     <path d="M3 3h2v10H3zM13 3v10L6 8z" />
+                </svg>
+                <svg class="jump" viewBox="0 0 24 24">
+                    <g class="arrow">
+                        <path class="arc" d="M12 4a9 9 0 1 1-8.46 5.92" />
+                        <path d="M12.6 0.4v7.2L7.4 4z" />
+                    </g>
+                    <text x="12" y="16.2">15</text>
                 </svg>
             </button>
             <button id="toggle" class="main" aria-label="Play">
@@ -110,8 +122,15 @@
                 </svg>
             </button>
             <button id="next" aria-label="Next">
-                <svg viewBox="0 0 16 16">
+                <svg class="skip" viewBox="0 0 16 16">
                     <path d="M11 3h2v10h-2zM3 3v10l7-5z" />
+                </svg>
+                <svg class="jump" viewBox="0 0 24 24">
+                    <g class="arrow">
+                        <path class="arc" d="M12 4a9 9 0 1 0 8.46 5.92" />
+                        <path d="M11.4 0.4v7.2L16.6 4z" />
+                    </g>
+                    <text x="12" y="16.2">15</text>
                 </svg>
             </button>
 

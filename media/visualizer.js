@@ -1,12 +1,15 @@
-// Moves the bars and the glow ring and makes up its own beat for each song.
+// Moves the bars and the glow ring to a made-up beat. Podcasts get the rhythm
+// of someone talking instead, with ripples around the cover.
 const visualizer = (() => {
     const bars = [...document.querySelectorAll(".visualizer i")];
     const cover = document.querySelector(".cover");
     const ring = document.querySelector(".ring");
+    const ripples = [...document.querySelectorAll(".ripples i")];
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
     const FRAME_MS = 1000 / 30;
     const POINTS = 60; // corners in the ring's outline
+    const RIPPLE_MS = 2200; // time between podcast ripples
 
     const levels = bars.map(() => 0); // how high each bar is, 0 to 1
     const targets = bars.map(() => 0); // where each bar is heading
@@ -15,6 +18,10 @@ const visualizer = (() => {
 
     let isPlaying = false;
     let isRunning = false;
+    let isPodcast = false;
+    let syllables = 0; // how many are left before the next pause
+    let untilRipple = 0;
+    let nextRipple = 0;
     let lastFrame = 0;
     let beatMs = 550;
     let untilBeat = 0;
@@ -34,7 +41,9 @@ const visualizer = (() => {
         to + (from - to) * Math.exp(-ms / time);
 
     // The same song always gets the same tempo, from 80 to 140 beats a minute.
-    function setSong(name) {
+    function setSong(name, isTalking) {
+        isPodcast = isTalking;
+        untilBeat = 0;
         let hash = 0;
         for (const letter of name) {
             hash = (hash * 31 + letter.codePointAt(0)) >>> 0;
@@ -59,11 +68,45 @@ const visualizer = (() => {
         untilBeat += (beatMs / 2) * random(0.92, 1.08);
     }
 
+    // Words come in gentle bursts, then a short pause for breath.
+    function talk() {
+        if (syllables <= 0) {
+            syllables = random(8, 20);
+            untilBeat += random(300, 600);
+            return;
+        }
+        syllables -= 1;
+        untilBeat += random(160, 280);
+        const strength = random(0.3, 0.6);
+        targets.forEach((target, i) => {
+            // Voices are strongest in the middle.
+            const share = 1 - Math.abs(i - 2) * 0.25;
+            targets[i] = Math.max(target, strength * share * random(0.8, 1.2));
+        });
+    }
+
+    function ripple() {
+        const reach = Math.min(coverSize * 0.16, 16);
+        ripples[nextRipple].animate(
+            [
+                { scale: 1, opacity: 0.4 },
+                { scale: 1 + (2 * reach) / coverSize, opacity: 0 },
+            ],
+            { duration: 4500 },
+        );
+        nextRipple = (nextRipple + 1) % ripples.length;
+    }
+
     function move(ms) {
         if (isPlaying) {
             untilBeat -= ms;
+            untilRipple -= ms;
+            if (isPodcast && untilRipple <= 0) {
+                ripple();
+                untilRipple = RIPPLE_MS;
+            }
             if (untilBeat <= 0) {
-                beat();
+                isPodcast ? talk() : beat();
             }
             untilEnergy -= ms;
             if (untilEnergy <= 0) {
@@ -76,7 +119,8 @@ const visualizer = (() => {
         levels.forEach((level, i) => {
             const isRising = targets[i] > level;
             levels[i] = approach(level, targets[i], ms, isRising ? 60 : 160);
-            targets[i] = approach(targets[i], 0, ms, isPlaying ? 420 : 120);
+            const fade = isPodcast ? 260 : 420;
+            targets[i] = approach(targets[i], 0, ms, isPlaying ? fade : 120);
         });
     }
 
@@ -144,7 +188,7 @@ const visualizer = (() => {
         bars.forEach((bar, i) => {
             bar.style.transform = `scaleY(${0.1 + 0.9 * Math.min(levels[i], 1)})`;
         });
-        if (document.body.classList.contains("no-glow")) {
+        if (isPodcast || document.body.classList.contains("no-glow")) {
             return;
         }
 

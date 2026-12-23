@@ -16,10 +16,21 @@
     inherits: true;
     initial-value: #0078d4;
 }
+@property --second {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #0078d4;
+}
 
 body {
     --accent: var(--vscode-button-background);
-    transition: --accent 0.6s ease;
+    /* How far the glow's colors wander from the accent, in degrees. */
+    --wander: 35;
+    /* The glow's other color. Album art can bring its own. */
+    --second: oklch(from var(--accent) l c calc(h + var(--wander)));
+    transition:
+        --accent 0.6s ease,
+        --second 0.6s ease;
     --track: color-mix(in srgb, var(--vscode-foreground) 25%, transparent);
     --gap: clamp(8px, 8px + (100vh - 160px) * 0.05, 14px);
     --art-size: min(
@@ -226,11 +237,16 @@ body {
     background: conic-gradient(
         from var(--turn, 0deg),
         var(--accent),
-        oklch(from var(--accent) l c calc(h + 35)),
-        oklch(from var(--accent) calc(l + 0.1) c calc(h - 15)),
-        oklch(from var(--accent) l c calc(h - 35)),
+        var(--second),
+        oklch(from var(--accent) calc(l + 0.1) c calc(h - var(--wander) * 0.4)),
+        oklch(from var(--accent) l c calc(h - var(--wander))),
         var(--accent)
     );
+}
+
+/* Stay close to the cover's own colors. */
+.art-colors {
+    --wander: 8;
 }
 
 /* ---------- Podcasts: ripples around the art instead of the glow ---------- */

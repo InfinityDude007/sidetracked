@@ -304,6 +304,7 @@ function applyAccent() {
             : usesArt && artColors.main;
     setColor("--accent", color);
     setColor("--second", usesArt && artColors.second);
+    document.body.classList.toggle("art-colors", usesArt);
 }
 
 // Without a color, it goes back to the one in the CSS.
@@ -315,8 +316,8 @@ function setColor(name, color) {
     }
 }
 
-// Finds the main color in an image, or none if it's just dark. Mostly black and
-// white images give white, plus the color that stands out, if there is one.
+// Finds the main color in an image, and a second one if there is one. Mostly
+// black and white images give white, plus the color that stands out.
 function pickColors(image) {
     const size = 32;
     const canvas = document.createElement("canvas");
@@ -363,14 +364,30 @@ function pickColors(image) {
     const isLight = document.body.matches(
         ".vscode-light, .vscode-high-contrast-light",
     );
-    const isGray = colorful < pixels * 0.12 && light > pixels * 0.06;
-    if (isGray && light > colorful * 1.5) {
+    const isMostlyGray =
+        colorful < pixels * 0.12 &&
+        light > Math.max(pixels * 0.06, colorful * 1.5);
+    if (isMostlyGray || best.weight < pixels * 2) {
         return {
             main: `hsl(0 0% ${isLight ? 35 : 88}%)`,
             second: best.weight > pixels * 0.4 ? toColor(best, isLight) : "",
         };
     }
-    return { main: best.weight < pixels * 2 ? "" : toColor(best, isLight) };
+
+    // The strongest color that's clearly different from the main one.
+    const second = groups
+        .filter((group) => group.weight > best.weight * 0.2)
+        .filter((group) => getHueGap(group, best) > 50)
+        .reduce((a, b) => (b.weight > a.weight ? b : a), { weight: 0 });
+    return {
+        main: toColor(best, isLight),
+        second: second.weight ? toColor(second, isLight) : "",
+    };
+}
+
+function getHueGap(a, b) {
+    const gap = Math.abs(a.hue / a.weight - b.hue / b.weight);
+    return Math.min(gap, 360 - gap);
 }
 
 // Keeps the hue, but uses a lightness that shows up on the current theme.

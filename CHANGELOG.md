@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- With the accent set to `albumArt`, the glow only uses colors that are on the cover
+- Black and white album art gives a white accent instead of the theme color
+
 ## 0.2.0 - 2026-12-23
 
 - Shuffle and repeat buttons

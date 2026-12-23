@@ -4,7 +4,7 @@
         <meta charset="UTF-8" />
         <meta
             http-equiv="Content-Security-Policy"
-            content="default-src 'none'; img-src https://i.scdn.co {{cspSource}}; style-src {{cspSource}}; script-src {{cspSource}};"
+            content="default-src 'none'; img-src https://*.scdn.co https://*.spotifycdn.com {{cspSource}}; style-src {{cspSource}}; script-src {{cspSource}};"
         />
         <link rel="stylesheet" href="{{cssUri}}" />
     </head>
@@ -28,7 +28,9 @@
 
         <div class="source">
             <div class="logo" role="link" aria-label="Spotify"></div>
-            <div id="playlist" class="playlist muted" hidden><span></span></div>
+            <div id="playlist" class="playlist muted" role="link" hidden>
+                <span></span>
+            </div>
         </div>
 
         <div class="track">
@@ -103,36 +105,60 @@
                 />
             </div>
 
-            <button id="previous" aria-label="Previous">
-                <svg class="skip" viewBox="0 0 16 16">
-                    <path d="M3 3h2v10H3zM13 3v10L6 8z" />
-                </svg>
-                <svg class="jump" viewBox="0 0 24 24">
-                    <g class="arrow">
-                        <path class="arc" d="M12 4a9 9 0 1 1-8.46 5.92" />
-                        <path d="M12.6 0.4v7.2L7.4 4z" />
-                    </g>
-                    <text x="12" y="16.2">15</text>
-                </svg>
-            </button>
-            <button id="toggle" class="main" aria-label="Play">
-                <svg viewBox="0 0 16 16">
-                    <path class="left" d="M5 3L9.2 5.625L9.2 10.375L5 13Z" />
-                    <path class="right" d="M9 5.5L13 8L13 8L9 10.5Z" />
-                </svg>
-            </button>
-            <button id="next" aria-label="Next">
-                <svg class="skip" viewBox="0 0 16 16">
-                    <path d="M11 3h2v10h-2zM3 3v10l7-5z" />
-                </svg>
-                <svg class="jump" viewBox="0 0 24 24">
-                    <g class="arrow">
-                        <path class="arc" d="M12 4a9 9 0 1 0 8.46 5.92" />
-                        <path d="M11.4 0.4v7.2L16.6 4z" />
-                    </g>
-                    <text x="12" y="16.2">15</text>
-                </svg>
-            </button>
+            <div class="buttons">
+                <button id="shuffle" class="soft" aria-label="Shuffle">
+                    <svg class="outline" viewBox="0 0 16 16">
+                        <path
+                            d="M1.5 4.5h2q2 0 3.2 1.8l2.6 3.4q1.2 1.8 3.2 1.8h2"
+                        />
+                        <path
+                            d="M1.5 11.5h2q2 0 3.2-1.8M9.3 6.3q1.2-1.8 3.2-1.8h2"
+                        />
+                        <path d="M12.5 2.5l2 2-2 2M12.5 9.5l2 2-2 2" />
+                    </svg>
+                </button>
+                <button id="previous" class="soft" aria-label="Previous">
+                    <svg class="skip" viewBox="0 0 16 16">
+                        <path d="M3 3h2v10H3zM13 3v10L6 8z" />
+                    </svg>
+                    <svg class="jump" viewBox="0 0 24 24">
+                        <g class="arrow">
+                            <path class="arc" d="M12 4a9 9 0 1 1-8.46 5.92" />
+                            <path d="M12.6 0.4v7.2L7.4 4z" />
+                        </g>
+                        <text x="12" y="16.2">15</text>
+                    </svg>
+                </button>
+                <button id="toggle" class="main" aria-label="Play">
+                    <svg viewBox="0 0 16 16">
+                        <path
+                            class="left"
+                            d="M5 3L9.2 5.625L9.2 10.375L5 13Z"
+                        />
+                        <path class="right" d="M9 5.5L13 8L13 8L9 10.5Z" />
+                    </svg>
+                </button>
+                <button id="next" class="soft" aria-label="Next">
+                    <svg class="skip" viewBox="0 0 16 16">
+                        <path d="M11 3h2v10h-2zM3 3v10l7-5z" />
+                    </svg>
+                    <svg class="jump" viewBox="0 0 24 24">
+                        <g class="arrow">
+                            <path class="arc" d="M12 4a9 9 0 1 0 8.46 5.92" />
+                            <path d="M11.4 0.4v7.2L16.6 4z" />
+                        </g>
+                        <text x="12" y="16.2">15</text>
+                    </svg>
+                </button>
+
+                <button id="repeat" class="soft">
+                    <svg class="outline" viewBox="0 0 16 16">
+                        <path d="M1.5 8V6.5q0-2.5 2.5-2.5h10M12 2l2 2-2 2" />
+                        <path d="M14.5 8v1.5q0 2.5-2.5 2.5H2M4 10l-2 2 2 2" />
+                        <text x="8" y="10.3">1</text>
+                    </svg>
+                </button>
+            </div>
 
             <div class="visualizer" aria-hidden="true">
                 <i></i><i></i><i></i><i></i><i></i>

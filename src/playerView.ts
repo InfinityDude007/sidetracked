@@ -35,6 +35,9 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         const config = vscode.workspace.getConfiguration("sidetracked");
         const settings: PlayerSettings = {
             coverGlow: config.get("coverGlow", true),
+            showPlaylist: config.get("showPlaylist", true),
+            showPlaylistCreator: config.get("showPlaylistCreator", false),
+            showPlaylistCover: config.get("showPlaylistCover", false),
             accentSource: config.get("accentSource", "theme"),
             accentColor: config.get("accentColor", "#1db954"),
         };
@@ -82,7 +85,10 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
                 this.openSpotify();
                 break;
             case "openSong":
-                this.openSong();
+                this.openLink(this.player.latest?.state?.url);
+                break;
+            case "openPlaylist":
+                this.openLink(this.player.latest?.state?.playlistUrl);
                 break;
             case "toggle":
                 this.control(this.player.toggle());
@@ -92,6 +98,12 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
                 break;
             case "previous":
                 this.control(this.player.previous());
+                break;
+            case "shuffle":
+                this.control(this.player.toggleShuffle());
+                break;
+            case "repeat":
+                this.control(this.player.cycleRepeat());
                 break;
             case "seek":
                 this.control(this.player.seek(msg.positionMs));
@@ -119,8 +131,7 @@ export class PlayerViewProvider implements vscode.WebviewViewProvider {
         }
     }
 
-    private openSong() {
-        const url = this.player.latest?.state?.url;
+    private openLink(url: string | undefined) {
         if (url) {
             this.openSpotify(url);
         }

@@ -2,7 +2,7 @@
     "name": "sidetracked",
     "displayName": "Sidetracked",
     "description": "Control Spotify from your Explorer sidebar.",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "publisher": "armaanjhanji",
     "license": "MIT",
     "icon": "images/icon.png",
@@ -88,7 +88,22 @@
                 "sidetracked.coverGlow": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Show a soft moving glow behind the album cover."
+                    "description": "Show a soft moving glow behind the album cover, or ripples around it for podcasts."
+                },
+                "sidetracked.showPlaylist": {
+                    "type": "boolean",
+                    "default": true,
+                    "markdownDescription": "When a playlist is playing, show its name as *Playing from: Late Night Debugging*."
+                },
+                "sidetracked.showPlaylistCreator": {
+                    "type": "boolean",
+                    "default": false,
+                    "markdownDescription": "Also show who made the playlist, as *Playing from: Late Night Debugging by Sam*. Needs `#sidetracked.showPlaylist#`."
+                },
+                "sidetracked.showPlaylistCover": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "When a playlist is playing, show its cover instead of the album art."
                 },
                 "sidetracked.accentSource": {
                     "type": "string",

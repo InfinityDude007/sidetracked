@@ -8,7 +8,7 @@ Your use of Sidetracked, and its use of your data, is subject to this policy. Si
 
 - **Your Spotify login.** Spotify gives Sidetracked access tokens after you approve the connection. They are kept in VS Code's secret storage. Sidetracked never sees your Spotify password.
 - **Your Client ID.** This is kept in your VS Code settings.
-- **What you're playing.** The current song, playlist name, position, device and volume are used to show the player and control it. They are kept in memory only and never saved.
+- **What you're playing.** The current song, playlist, position, shuffle and repeat, device and volume are used to show the player and control it. They are kept in memory only and never saved. Playlist details are only requested while a setting that shows them is on.
 
 ## Who it's shared with
 

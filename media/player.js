@@ -10,6 +10,7 @@ let playback; // undefined until Spotify answers for the first time
 let clock = { positionMs: 0, updatedAt: 0 }; // where the song was, and when
 let direction = "forward"; // which way the next song slides
 let skippedAt = 0;
+const brokenCovers = new Set(); // playlist covers that wouldn't load
 
 const JUMP_MS = 15_000; // what the skip buttons do in podcasts
 
@@ -71,6 +72,15 @@ function render() {
     $("legal").hidden = !connect;
 }
 
+function showsPlaylistCover(state) {
+    const url = state.playlistCoverUrl;
+    return Boolean(settings.showPlaylistCover && url && !brokenCovers.has(url));
+}
+
+function getCover(state) {
+    return showsPlaylistCover(state) ? state.playlistCoverUrl : state.artUrl;
+}
+
 function getPosition(state) {
     const passed = state.isPlaying ? Date.now() - clock.updatedAt : 0;
     return Math.min(clock.positionMs + passed, state.durationMs);
@@ -97,23 +107,30 @@ function renderPosition() {
 }
 
 function renderState(state) {
-    $("playlist").hidden = !state.playlist;
-    setLine($("playlist"), `Playing from: ${state.playlist}`);
+    $("playlist").hidden = !(settings.showPlaylist && state.playlist);
+    const creator =
+        settings.showPlaylistCreator && state.playlistCreator
+            ? ` by ${state.playlistCreator}`
+            : "";
+    setLine($("playlist"), `Playing from: ${state.playlist}${creator}`);
 
     for (const link of songLinks) {
-        link.tabIndex = state.url ? 0 : -1;
-        link.ariaDisabled = String(!state.url);
-        link.title = state.url ? "Open in Spotify" : "";
+        setLink(link, state.url, "Open in Spotify");
+    }
+    const openPlaylist = "Open playlist in Spotify";
+    setLink($("playlist"), state.playlistUrl, openPlaylist);
+    if (showsPlaylistCover(state)) {
+        setLink($("art-frame"), state.playlistUrl, openPlaylist);
     }
 
-    const song = [state.title, state.artist, state.album, state.artUrl].join(
-        "\n",
-    );
+    const cover = getCover(state);
+    const song = [state.title, state.artist, state.album, cover].join("\n");
     syncClock(state, song === currentSong);
     if (song !== currentSong) {
         changeSong(song, state);
     }
 
+    renderModes(state);
     document.body.classList.toggle("podcast", state.isPodcast);
     $("previous").ariaLabel = state.isPodcast ? "Back 15 seconds" : "Previous";
     $("next").ariaLabel = state.isPodcast ? "Forward 15 seconds" : "Next";
@@ -142,8 +159,35 @@ function renderState(state) {
     $("toggle").setAttribute("aria-label", state.isPlaying ? "Pause" : "Play");
 }
 
+function setLink(link, url, title) {
+    link.tabIndex = url ? 0 : -1;
+    link.ariaDisabled = String(!url);
+    link.title = url ? title : "";
+}
+
+const repeatLabels = {
+    off: "Repeat: off",
+    context: "Repeat: all",
+    track: "Repeat: this song",
+};
+
+function renderModes(state) {
+    const { isShuffled, repeat } = state;
+    $("shuffle").disabled = !state.canShuffle;
+    $("shuffle").classList.toggle("on", isShuffled);
+    $("shuffle").ariaPressed = String(isShuffled);
+    $("shuffle").title = `Shuffle: ${isShuffled ? "on" : "off"}`;
+
+    $("repeat").disabled = state.repeatModes.length < 2;
+    $("repeat").classList.toggle("on", repeat !== "off");
+    $("repeat").dataset.mode = repeat;
+    $("repeat").title = $("repeat").ariaLabel = repeatLabels[repeat];
+}
+
 async function changeSong(song, state) {
     const isFirst = currentSong === "";
+    const cover = getCover(state);
+    const keepsCover = showsPlaylistCover(state) && $("art").src === cover;
     currentSong = song;
     visualizer.setSong(`${state.title} ${state.artist}`, state.isPodcast);
 
@@ -151,7 +195,7 @@ async function changeSong(song, state) {
         setLine($("title"), state.title);
         setLine($("artist"), state.artist);
         setLine($("album"), state.album);
-        renderArt(state.artUrl);
+        renderArt(cover);
         places = [...parts].map(getPlace);
     };
     if (isFirst || reducedMotion.matches) {
@@ -159,7 +203,7 @@ async function changeSong(song, state) {
         return;
     }
 
-    await preload(state.artUrl);
+    await preload(cover);
     if (song !== currentSong) {
         return; // skipped again while the cover was loading
     }
@@ -168,6 +212,7 @@ async function changeSong(song, state) {
     document.documentElement.dataset.direction = wasSkipped
         ? direction
         : "forward";
+    document.documentElement.classList.toggle("same-cover", keepsCover);
     document.startViewTransition(update);
 }
 
@@ -248,6 +293,7 @@ function renderSettings(newSettings) {
     document.body.classList.toggle("no-glow", !settings.coverGlow);
     visualizer.draw();
     applyAccent();
+    render();
 }
 
 function applyAccent() {
@@ -367,6 +413,10 @@ for (const id of ["previous", "toggle", "next"]) {
     });
 }
 
+for (const id of ["shuffle", "repeat"]) {
+    $(id).addEventListener("click", () => vscode.postMessage({ type: id }));
+}
+
 for (const slider of [$("seek"), $("volume")]) {
     let inputs = 0;
     slider.addEventListener("pointerdown", () => (inputs = 0));
@@ -400,6 +450,12 @@ $("mute").addEventListener("click", () => {
     setVolume(Number($("volume").value) > 0 ? 0 : lastVolume);
 });
 
+$("art").addEventListener("error", () => {
+    if (playback?.state && showsPlaylistCover(playback.state)) {
+        brokenCovers.add($("art").src);
+        render(); // goes back to the album art
+    }
+});
 $("art").addEventListener("load", () => {
     artColor = pickColor($("art"));
     applyAccent();
@@ -476,8 +532,13 @@ $("action").addEventListener("click", () => {
     vscode.postMessage({ type });
 });
 
-for (const link of songLinks) {
-    const open = () => vscode.postMessage({ type: "openSong" });
+for (const link of [...songLinks, $("playlist")]) {
+    const open = () => {
+        const isPlaylist =
+            link.id === "playlist" ||
+            (link.id === "art-frame" && showsPlaylistCover(playback.state));
+        vscode.postMessage({ type: isPlaylist ? "openPlaylist" : "openSong" });
+    };
     link.addEventListener("click", open);
     link.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {

@@ -126,6 +126,10 @@ body {
 .art {
     view-transition-name: cover;
 }
+/* The next song in a playlist has the same playlist cover, so keep it still. */
+.same-cover .art {
+    view-transition-name: none;
+}
 .info {
     view-transition-name: info;
 }
@@ -326,10 +330,15 @@ input[type="range"]::-webkit-slider-thumb {
 
 .controls {
     display: grid;
-    grid-template-columns: 1fr auto auto auto 1fr;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 4px;
     transition: grid-template-columns 0.2s;
+}
+.buttons {
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
 button {
     flex: none;
@@ -363,8 +372,8 @@ button.main {
 button.main:hover {
     filter: brightness(1.15);
 }
-/* A soft circle grows behind the skip buttons. */
-:is(#previous, #next)::before {
+/* A soft circle grows behind the smaller buttons. */
+.soft::before {
     content: "";
     grid-area: 1 / 1;
     width: 100%;
@@ -377,9 +386,44 @@ button.main:hover {
         opacity 0.2s,
         scale 0.2s ease-out;
 }
-:is(#previous, #next) svg {
+.soft svg {
     grid-area: 1 / 1;
 }
+
+/* Shuffle and repeat: colored with a dot underneath while they're on. */
+.outline {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.outline text {
+    display: none;
+    font: 700 6.5px var(--vscode-font-family, system-ui);
+    text-anchor: middle;
+    fill: currentColor;
+    stroke: none;
+}
+[data-mode="track"] text {
+    display: block;
+}
+.on {
+    color: var(--accent);
+}
+.on::after {
+    content: "";
+    grid-area: 1 / 1;
+    place-self: end center;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.podcast :is(#shuffle, #repeat) {
+    display: none;
+}
+
 /* Podcasts jump 15 seconds instead of skipping. */
 .podcast .skip,
 body:not(.podcast) .jump {
@@ -403,10 +447,10 @@ body:not(.podcast) .jump {
     font: 700 9px var(--vscode-font-family, system-ui);
     text-anchor: middle;
 }
-:is(#previous, #next):hover {
+.soft:enabled:hover {
     filter: brightness(1.15);
 }
-:is(#previous, #next):hover::before {
+.soft:enabled:hover::before {
     opacity: 0.2;
     scale: 1;
 }
@@ -482,7 +526,7 @@ svg {
     opacity: 1;
 }
 
-#mute:disabled {
+:is(#mute, #shuffle, #repeat):disabled {
     color: inherit;
     opacity: 0.4;
     cursor: default;
@@ -558,7 +602,20 @@ svg {
 
 @media (min-width: 221px) and (max-width: 350px) {
     .controls:has(.volume:is(:hover, :active, :has(:focus-visible))) {
-        grid-template-columns: 2fr auto auto auto 1fr;
+        grid-template-columns: 2fr auto 1fr;
+    }
+}
+/* With shuffle and repeat, the volume slider needs more of the space. */
+@media (min-width: 271px) and (max-width: 350px) {
+    body:not(.podcast)
+        .controls:has(.volume:is(:hover, :active, :has(:focus-visible))) {
+        grid-template-columns: 5fr auto 1fr;
+    }
+}
+@media (max-width: 270px) {
+    #shuffle,
+    #repeat {
+        display: none;
     }
 }
 @media (max-width: 220px) {

@@ -1,8 +1,14 @@
+/** "context" repeats the whole playlist or album. */
+export type RepeatMode = "off" | "context" | "track";
+
 export interface PlayerState {
     title: string;
     artist: string;
     album: string;
     playlist: string;
+    playlistCreator: string;
+    playlistCoverUrl: string;
+    playlistUrl: string;
     artUrl: string;
     url: string;
     isPodcast: boolean;
@@ -11,6 +17,10 @@ export interface PlayerState {
     durationMs: number;
     volumePercent: number;
     canSetVolume: boolean;
+    isShuffled: boolean;
+    canShuffle: boolean;
+    repeat: RepeatMode;
+    repeatModes: RepeatMode[]; // the ones Spotify allows right now
     updatedAt: number;
 }
 
@@ -22,6 +32,9 @@ export interface Playback {
 
 export interface PlayerSettings {
     coverGlow: boolean;
+    showPlaylist: boolean;
+    showPlaylistCreator: boolean;
+    showPlaylistCover: boolean;
     accentSource: "theme" | "custom" | "albumArt";
     accentColor: string;
 }
@@ -34,8 +47,11 @@ export type WebviewMessage =
     | { type: "connect" }
     | { type: "openSpotify" }
     | { type: "openSong" }
+    | { type: "openPlaylist" }
     | { type: "toggle" }
     | { type: "next" }
     | { type: "previous" }
+    | { type: "shuffle" }
+    | { type: "repeat" }
     | { type: "seek"; positionMs: number }
     | { type: "volume"; volumePercent: number };

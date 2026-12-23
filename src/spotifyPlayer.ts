@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { fetchWithTimeout } from "./http";
 import { SpotifyAuth } from "./spotifyAuth";
-import { Playback, PlayerState } from "./types";
+import { Playback, PlayerState, RepeatMode } from "./types";
 
 const API_URL = "https://api.spotify.com/v1";
 
@@ -12,6 +12,7 @@ const MIN_GAP_MS = 2_000;
 const AFTER_COMMAND_MS = 400;
 const SETTLE_MS = 3_000;
 const MAX_RETRY_MS = 60_000;
+const PLAYLIST_MS = 60 * 60_000; // cover links expire, so ask again each hour
 
 interface SpotifyItem {
     type: "track" | "episode";
@@ -32,6 +33,26 @@ interface SpotifyPlayback {
     item: SpotifyItem | null;
     context: { type: string; uri: string } | null;
     device: { volume_percent: number | null; supports_volume?: boolean };
+    shuffle_state?: boolean;
+    repeat_state?: RepeatMode;
+    actions?: { disallows?: Record<string, boolean | undefined> };
+}
+
+interface Playlist {
+    name: string;
+    creator: string;
+    coverUrl: string;
+    url: string;
+}
+
+const NO_PLAYLIST: Playlist = { name: "", creator: "", coverUrl: "", url: "" };
+
+function wantsPlaylist(): boolean {
+    const config = vscode.workspace.getConfiguration("sidetracked");
+    return (
+        config.get("showPlaylist", true) ||
+        config.get("showPlaylistCover", false)
+    );
 }
 
 class ApiError extends Error {
@@ -92,7 +113,10 @@ export class SpotifyPlayer implements vscode.Disposable {
     private readonly expected = new Map<string, Check>(); // what our commands should lead to
     private settledAt = 0; // when to stop waiting for that
 
-    private readonly playlistNames = new Map<string, string>();
+    private readonly playlists = new Map<
+        string,
+        { playlist: Playlist; until: number }
+    >();
     private playlistsBlockedUntil = 0;
 
     constructor(
@@ -168,6 +192,36 @@ export class SpotifyPlayer implements vscode.Disposable {
             `volume?volume_percent=${volumePercent}`,
             (now) => Math.abs(now.volumePercent - volumePercent) <= 2,
             { volumePercent },
+        );
+    }
+
+    async toggleShuffle() {
+        const state = this.latest?.state;
+        if (!state?.canShuffle) {
+            return;
+        }
+        const isShuffled = !state.isShuffled;
+        await this.command(
+            "PUT",
+            `shuffle?state=${isShuffled}`,
+            (now) => now.isShuffled === isShuffled,
+            { isShuffled },
+        );
+    }
+
+    /** Goes from off, to the whole playlist, to one song, and back to off. */
+    async cycleRepeat() {
+        const state = this.latest?.state;
+        if (!state || state.repeatModes.length < 2) {
+            return;
+        }
+        const { repeat: old, repeatModes: modes } = state;
+        const repeat = modes[(modes.indexOf(old) + 1) % modes.length];
+        await this.command(
+            "PUT",
+            `repeat?state=${repeat}`,
+            (now) => now.repeat === repeat,
+            { repeat },
         );
     }
 
@@ -271,7 +325,7 @@ export class SpotifyPlayer implements vscode.Disposable {
         this.latest = undefined;
         this.failures = 0;
         this.expected.clear();
-        this.playlistNames.clear();
+        this.playlists.clear();
     }
 
     dispose() {
@@ -372,11 +426,23 @@ export class SpotifyPlayer implements vscode.Disposable {
         const { item, context, device } = playback;
         const images = item.album?.images ?? item.images ?? [];
         const artists = item.artists?.map((artist) => artist.name).join(", ");
+        const playlist = await this.getPlaylist(context);
+        const disallows = playback.actions?.disallows ?? {};
+        const repeatModes: RepeatMode[] = ["off"];
+        if (!disallows.toggling_repeat_context) {
+            repeatModes.push("context");
+        }
+        if (!disallows.toggling_repeat_track) {
+            repeatModes.push("track");
+        }
         const state: PlayerState = {
             title: item.name,
             artist: artists ?? item.show?.name ?? "",
             album: item.album?.name ?? "",
-            playlist: await this.getPlaylistName(context),
+            playlist: playlist.name,
+            playlistCreator: playlist.creator,
+            playlistCoverUrl: playlist.coverUrl,
+            playlistUrl: playlist.url,
             artUrl: images[0]?.url ?? "", // the biggest one comes first
             url: item.external_urls?.spotify ?? "", // empty for local files
             isPodcast: item.type === "episode",
@@ -387,48 +453,65 @@ export class SpotifyPlayer implements vscode.Disposable {
             canSetVolume:
                 device.supports_volume !== false &&
                 device.volume_percent !== null,
+            isShuffled: playback.shuffle_state ?? false,
+            canShuffle: !disallows.toggling_shuffle,
+            repeat: playback.repeat_state ?? "off",
+            repeatModes,
             updatedAt,
         };
         return { state };
     }
 
-    /** Spotify only says which playlist it is, so the name is a second request. */
-    private async getPlaylistName(
+    /** Spotify only says which playlist it is, so the rest is a second request. */
+    private async getPlaylist(
         context: SpotifyPlayback["context"],
-    ): Promise<string> {
+    ): Promise<Playlist> {
         if (context?.type === "collection") {
-            return "Liked Songs";
+            return { ...NO_PLAYLIST, name: "Liked Songs" };
         }
-        if (context?.type !== "playlist") {
-            return "";
+        if (context?.type !== "playlist" || !wantsPlaylist()) {
+            return NO_PLAYLIST;
         }
 
         const id = context.uri.split(":").pop() ?? "";
-        const known = this.playlistNames.get(id);
-        if (known !== undefined || Date.now() < this.playlistsBlockedUntil) {
-            return known ?? "";
+        const known = this.playlists.get(id);
+        const isFresh = known && Date.now() < known.until;
+        if (isFresh || Date.now() < this.playlistsBlockedUntil) {
+            return known?.playlist ?? NO_PLAYLIST;
         }
+        const save = (playlist: Playlist) => {
+            const until = Date.now() + PLAYLIST_MS;
+            this.playlists.set(id, { playlist, until });
+            return playlist;
+        };
         try {
-            const playlist = await this.get<{ name: string }>(
-                `/playlists/${encodeURIComponent(id)}?fields=name`,
+            const answer = await this.get<{
+                name: string;
+                owner?: { display_name?: string | null };
+                images?: { url: string }[] | null;
+            }>(
+                `/playlists/${encodeURIComponent(id)}?fields=name,owner(display_name),images`,
             );
-            const name = playlist?.name ?? "";
-            this.playlistNames.set(id, name);
-            return name;
+            return save({
+                name: answer?.name ?? "",
+                creator: answer?.owner?.display_name ?? "",
+                coverUrl: answer?.images?.[0]?.url ?? "",
+                url: `https://open.spotify.com/playlist/${id}`,
+            });
         } catch (error) {
             // The song matters more than the playlist, so carry on without it.
-            this.log.warn(`Playlist name: ${(error as Error).message}`);
+            this.log.warn(`Playlist: ${(error as Error).message}`);
             if (
                 error instanceof ApiError &&
                 [403, 404].includes(error.status)
             ) {
-                this.playlistNames.set(id, ""); // not shared with us, don't retry
+                return save(NO_PLAYLIST); // not shared with us
             } else {
                 const wait = error instanceof ApiError ? error.retryAfterMs : 0;
                 this.playlistsBlockedUntil =
                     Date.now() + Math.max(wait, MAX_RETRY_MS);
             }
-            return "";
+            return known?.playlist ?? NO_PLAYLIST;
         }
     }
 

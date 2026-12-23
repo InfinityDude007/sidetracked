@@ -39,6 +39,7 @@ export function activate(context: vscode.ExtensionContext) {
             if (event.affectsConfiguration("sidetracked")) {
                 provider.sendSettings();
                 provider.sendAuth();
+                player.refresh();
             }
         }),
     );

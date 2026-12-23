@@ -9,7 +9,9 @@ _The cover art and song in this picture are made up._
 ## Features
 
 - Album art, song, artist, album and playlist name
+- Optionally, the playlist's creator and cover
 - Play, pause, skip, seek and volume
+- Shuffle, and repeat for a whole playlist or one song
 - Buttons to jump 15 seconds back or forward in podcasts
 - Works with whichever device Spotify is playing on, including your phone
 - Rearranges itself to fit the space you give it
@@ -29,12 +31,15 @@ You need **Spotify Premium** and your own free Spotify app, which takes about tw
 
 ## Settings
 
-| Setting                    | What it does                                                                  |
-| -------------------------- | ----------------------------------------------------------------------------- |
-| `sidetracked.clientId`     | The Client ID of your Spotify app                                             |
-| `sidetracked.coverGlow`    | Shows a moving glow behind the cover, or ripples for podcasts                 |
-| `sidetracked.accentSource` | Takes the accent color from your `theme`, the `albumArt`, or a `custom` color |
-| `sidetracked.accentColor`  | The color to use when the source is `custom`                                  |
+| Setting                           | What it does                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| `sidetracked.clientId`            | The Client ID of your Spotify app                                             |
+| `sidetracked.coverGlow`           | Shows a moving glow behind the cover, or ripples for podcasts                 |
+| `sidetracked.showPlaylist`        | Shows the playlist's name. On by default                                      |
+| `sidetracked.showPlaylistCreator` | Adds who made the playlist to its name. Off by default                        |
+| `sidetracked.showPlaylistCover`   | Shows the playlist's cover instead of the album art. Off by default           |
+| `sidetracked.accentSource`        | Takes the accent color from your `theme`, the `albumArt`, or a `custom` color |
+| `sidetracked.accentColor`         | The color to use when the source is `custom`                                  |
 
 The glow, the ripples and the small bars move to a made-up beat. They don't listen to your music.
 
